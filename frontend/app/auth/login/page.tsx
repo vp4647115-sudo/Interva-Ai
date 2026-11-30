@@ -62,11 +62,7 @@ export default function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [authReady, setAuthReady] = useState(false);
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   useEffect(() => {
     let active = true;
@@ -81,7 +77,7 @@ export default function LoginPage() {
 
         setBusy(true);
         queueLoginNotification();
-        router.replace(await apiClient.postLoginDestination());
+        router.replace("/dashboard");
       } catch (err) {
         if (!active) return;
         setServerError(friendlyError(err));
@@ -102,10 +98,7 @@ export default function LoginPage() {
     try {
       await loginWithEmail(data.email, data.password);
       queueLoginNotification();
-      // Navigate immediately after Firebase confirms the session. The protected
-      // route performs the onboarding check without trapping the user on login
-      // when the API is temporarily unavailable or CORS is misconfigured.
-      router.replace(await apiClient.postLoginDestination());
+      router.replace("/dashboard");
     } catch (err) {
       setServerError(friendlyError(err));
     } finally {

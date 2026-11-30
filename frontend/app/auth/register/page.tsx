@@ -93,7 +93,7 @@ export default function RegisterPage() {
 
         setBusy(true);
         queueLoginNotification();
-        router.replace(await apiClient.postLoginDestination());
+        router.replace("/dashboard");
       } catch (err) {
         if (!active) return;
         setServerError(friendlyError(err));

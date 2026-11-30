@@ -13,7 +13,7 @@ import { onAuthStateChanged, type User } from "firebase/auth";
 
 export default function DashboardPage() {
   return (
-    <RequireOnboarding>
+    <RequireOnboarding allowIncomplete>
       <DashboardContent />
     </RequireOnboarding>
   );

@@ -15,7 +15,14 @@ import { ErrorState, Skeleton } from "@/components/ui/States";
  * source of truth) instead of wizard.finished (OnboardingState), which is a
  * separate field that can fall out of sync.
  */
-export default function RequireOnboarding({ children }: { children: React.ReactNode }) {
+export default function RequireOnboarding({
+  children,
+  allowIncomplete = false,
+}: {
+  children: React.ReactNode;
+  /** Keep authenticated first-time users on pages, such as the dashboard, that they may use before onboarding. */
+  allowIncomplete?: boolean;
+}) {
   const router = useRouter();
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +36,7 @@ export default function RequireOnboarding({ children }: { children: React.ReactN
       }
       try {
         const me = await apiClient.sync();
-        if (!cancelled && !me.onboarding_completed) {
+        if (!cancelled && !allowIncomplete && !me.onboarding_completed) {
           router.replace("/onboarding");
           return;
         }
@@ -43,7 +50,7 @@ export default function RequireOnboarding({ children }: { children: React.ReactN
       cancelled = true;
       unsub();
     };
-  }, [router]);
+  }, [allowIncomplete, router]);
 
   if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
 

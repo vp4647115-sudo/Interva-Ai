@@ -35,8 +35,7 @@ export default function OAuthCallbackPage() {
           });
         }
 
-        const destination = await apiClient.postLoginDestination();
-        if (active) router.replace(destination);
+        if (active) router.replace("/dashboard");
       } catch (redirectError) {
         console.error("[firebase/auth] Google redirect sign-in failed.", redirectError);
         if (active) {

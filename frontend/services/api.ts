@@ -156,19 +156,6 @@ export const apiClient = {
   finishOnboarding: () =>
     request<WizardState>("/onboarding/finish", { method: "POST" }),
 
-  /**
-   * Post-login destination: first-time users go to the onboarding wizard;
-   * returning users go straight to the dashboard.
-   *
-   * Uses `onboarding_completed` from /auth/sync (the backend source of truth
-   * stored on CandidateProfile) instead of wizard.finished (OnboardingState),
-   * which is a separate field that can fall out of sync.
-   */
-  postLoginDestination: async (): Promise<"/onboarding" | "/dashboard"> => {
-    const user = await apiClient.sync();
-    return user.onboarding_completed ? "/dashboard" : "/onboarding";
-  },
-
   // Education
   listEducation: () => request<EducationEntry[]>("/onboarding/education"),
   addEducation: (entry: Omit<EducationEntry, "id">) =>

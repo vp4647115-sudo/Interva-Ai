@@ -134,7 +134,6 @@ export async function reauthenticateCurrentUser(password?: string) {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
     return;
   }
-
   if (providerIds.includes("google.com")) {
     await reauthenticateWithPopup(user, new GoogleAuthProvider());
     return;
