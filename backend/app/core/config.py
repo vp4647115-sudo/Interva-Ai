@@ -1,8 +1,9 @@
 """Application settings loaded from environment (.env). Secrets never live in code."""
 from __future__ import annotations
 
+import os
 from functools import lru_cache
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,7 +30,14 @@ def validate_deployed_database_url(
     """Require persistent PostgreSQL instead of ephemeral SQLite in deployments."""
     production = environment.strip().lower() in {"prod", "production"}
     deployed = production or is_vercel or is_railway
-    if deployed and not database_url.lower().startswith("postgresql+asyncpg://"):
+    if not deployed:
+        return
+    if not database_url.strip():
+        raise RuntimeError(
+            "DATABASE_URL is missing. Deployed environments require DATABASE_URL "
+            "set to a managed PostgreSQL connection URI (SQLite fallback is disabled)."
+        )
+    if not database_url.lower().startswith("postgresql+asyncpg://"):
         raise RuntimeError(
             "Deployed environments require DATABASE_URL set to a managed "
             "PostgreSQL connection URI. SQLite and the Supabase project/API "
@@ -82,15 +90,45 @@ class Settings(BaseSettings):
     # Admin allowlist (seeded via env until admin CRUD exists)
     admin_emails: str = ""
 
-    # Database
-    database_url: str = "sqlite+aiosqlite:///./interviai.db"
+    # Database (SQLite fallback is only allowed in local development)
+    database_url: str = ""
     mongodb_url: str = "mongodb://localhost:27017"
     mongodb_db_name: str = "interviai"
 
     @field_validator("database_url", mode="before")
     @classmethod
-    def _normalize_database_url(cls, value: str) -> str:
-        return normalize_database_url(value)
+    def _normalize_database_url(cls, value: str | None) -> str:
+        if value is None:
+            return ""
+        return normalize_database_url(value.strip())
+
+    @model_validator(mode="after")
+    def _resolve_database_url(self) -> Settings:
+        is_vercel = bool(os.getenv("VERCEL"))
+        is_railway = any(
+            os.getenv(name)
+            for name in (
+                "RAILWAY_ENVIRONMENT_NAME",
+                "RAILWAY_PROJECT_ID",
+                "RAILWAY_SERVICE_ID",
+            )
+        )
+        if not self.database_url.strip():
+            validate_deployed_database_url(
+                "",
+                self.environment,
+                is_vercel=is_vercel,
+                is_railway=is_railway,
+            )
+            self.database_url = "sqlite+aiosqlite:///./interviai.db"
+        else:
+            validate_deployed_database_url(
+                self.database_url,
+                self.environment,
+                is_vercel=is_vercel,
+                is_railway=is_railway,
+            )
+        return self
 
     # Gemini AI (server-only; never expose to the frontend)
     gemini_api_key: str = ""

@@ -8,10 +8,12 @@ POST /api/onboarding/complete after onboarding finishes. /sync and /me only
 report the database-owned onboarding state so the frontend can route."""
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.dependencies import CurrentUser
@@ -34,6 +36,7 @@ from ..models.profile import CandidateProfile
 from ..schemas.auth import MessageResponse, ProfileIn, ProfileOut, UserOut
 from .onboarding import _mark_email_result, get_onboarding_details
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
@@ -55,7 +58,11 @@ async def _ensure_profile_row(db: AsyncSession, claims: dict) -> bool:
             consent_terms=True,
         )
     )
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        return False
     return True
 
 
@@ -306,9 +313,18 @@ async def delete_account(user: CurrentUser, db: AsyncSession = Depends(get_db)) 
 
 @router.get("/me", response_model=UserOut)
 async def me(user: CurrentUser, db: AsyncSession = Depends(get_db)) -> UserOut:
-    profile = await db.scalar(
-        select(CandidateProfile).where(CandidateProfile.supabase_user_id == user["id"])
-    )
+    try:
+        await _ensure_profile_row(db, user["claims"])
+        profile = await db.scalar(
+            select(CandidateProfile).where(CandidateProfile.supabase_user_id == user["id"])
+        )
+    except (SQLAlchemyError, OSError, TimeoutError) as exc:
+        logger.exception("Database error while resolving /api/auth/me for user %s", user["id"])
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unable to verify user profile with the database.",
+        ) from exc
+
     return UserOut(
         id=user["id"],
         email=user["email"],
