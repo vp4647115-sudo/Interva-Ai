@@ -5,13 +5,16 @@ against the authenticated user's identity before returning or modifying data.
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any, TypeVar
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import text, select
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 T = TypeVar("T")
+logger = logging.getLogger(__name__)
 
 
 async def verify_object_ownership(
@@ -21,6 +24,8 @@ async def verify_object_ownership(
     user_id: str,
     id_field_name: str = "id",
     owner_field_name: str = "user_id",
+    *,
+    for_update: bool = False,
 ) -> T:
     """Fetch a record and enforce Object-Level Authorization (BOLA/IDOR check).
 
@@ -38,8 +43,19 @@ async def verify_object_ownership(
             target_id = resource_id
 
     try:
+        # PostgreSQL releases this row lock automatically on commit/rollback.
+        # SQLite intentionally ignores FOR UPDATE in local tests.
+        if for_update and db.bind and db.bind.dialect.name == "postgresql":
+            await db.execute(text("SET LOCAL lock_timeout = '3s'"))
         query = select(model).where(id_attr == target_id)
+        if for_update:
+            query = query.with_for_update()
         row = await db.scalar(query)
+    except DBAPIError as exc:
+        if for_update:
+            logger.warning("Database lock conflict while loading %s %s", model.__name__, resource_id)
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This record is being updated. Please retry.") from exc
+        row = None
     except Exception:
         row = None
 

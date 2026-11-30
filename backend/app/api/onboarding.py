@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.authorization import verify_object_ownership
@@ -75,11 +76,20 @@ async def _get_profile(db: AsyncSession, user_id: str) -> CandidateProfile | Non
 
 
 async def _get_state(db: AsyncSession, user_id: str) -> OnboardingState:
-    state = await db.scalar(select(OnboardingState).where(OnboardingState.user_id == user_id))
+    state = await db.scalar(select(OnboardingState).where(OnboardingState.user_id == user_id).with_for_update())
     if not state:
         state = OnboardingState(user_id=user_id)
         db.add(state)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Another request initialized the same one-row wizard state.
+            # The primary key is the final arbiter; reload the winner.
+            await db.rollback()
+            logger.info("Concurrent onboarding-state initialization for user %s", user_id)
+            state = await db.scalar(select(OnboardingState).where(OnboardingState.user_id == user_id).with_for_update())
+            if not state:  # pragma: no cover - protects against unusual DB failures
+                raise
         # commit() expires the instance; refresh so later attribute access
         # (e.g. state.updated_at) doesn't trigger a sync lazy load and raise
         # MissingGreenlet in the async session.
@@ -537,7 +547,18 @@ async def add_skill(payload: SkillIn, user: CurrentUser, db: AsyncSession = Depe
         return SkillOut(id=str(existing.id), name=existing.name, level=existing.level)
     row = Skill(user_id=user["id"], name=payload.name.strip(), level=payload.level)
     db.add(row)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        # The unique constraint closes the read-then-insert race. Treat a
+        # concurrent duplicate as the documented upsert operation.
+        await db.rollback()
+        logger.info("Concurrent duplicate skill submission for user %s", user["id"])
+        row = await db.scalar(select(Skill).where(Skill.user_id == user["id"], Skill.name == payload.name.strip()))
+        if not row:
+            raise
+        row.level = payload.level
+        await db.commit()
     await db.refresh(row)  # commit() expires the instance; reload before access
     return SkillOut(id=str(row.id), name=row.name, level=row.level)
 

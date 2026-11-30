@@ -165,7 +165,7 @@ async def submit_turn_answer(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Submit candidate's answer for the active turn, evaluate it, and advance state."""
-    session: InterviewSession = await verify_object_ownership(db, InterviewSession, session_id, user["id"])
+    session: InterviewSession = await verify_object_ownership(db, InterviewSession, session_id, user["id"], for_update=True)
 
     if session.status not in ("in_progress", "asking"):
         raise HTTPException(
@@ -177,10 +177,12 @@ async def submit_turn_answer(
     turn_stmt = select(InterviewTurn).where(
         InterviewTurn.session_id == session.id,
         InterviewTurn.turn_number == payload.turnNumber,
-    )
+    ).with_for_update()
     turn = (await db.scalars(turn_stmt)).first()
     if not turn:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Turn not found")
+    if turn.answer_text is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This answer was already submitted.")
 
     # Evaluate answer
     eval_res = await evaluate_turn_answer(
@@ -260,7 +262,7 @@ async def finish_interview_session(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Complete session, run score engine, and build overall performance report."""
-    session: InterviewSession = await verify_object_ownership(db, InterviewSession, session_id, user["id"])
+    session: InterviewSession = await verify_object_ownership(db, InterviewSession, session_id, user["id"], for_update=True)
 
     turns_stmt = (
         select(InterviewTurn)
