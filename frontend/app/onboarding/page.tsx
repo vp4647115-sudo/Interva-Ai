@@ -15,7 +15,7 @@ import {
   WizardState,
 } from "@/services/api";
 import { ErrorState, Skeleton } from "@/components/ui/States";
-import { firebaseAuth } from "@/lib/firebase/auth";
+import { firebaseAuth, prepareFirebaseAuth } from "@/lib/firebase/auth";
 import { searchSkills } from "@/components/resume/SkillPicker";
 import TaxonomyInput from "@/components/ui/TaxonomyInput";
 import { COMPANY_TAXONOMY, JOB_TITLE_TAXONOMY } from "@/lib/skills/companies";
@@ -76,10 +76,14 @@ export default function OnboardingPage() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    return onAuthStateChanged(firebaseAuth, (user) => {
-      setAuthUser(user);
-      setAuthReady(true);
-    });
+    let unsubscribe: (() => void) | undefined;
+    void prepareFirebaseAuth().then(() => {
+      unsubscribe = onAuthStateChanged(firebaseAuth, (user) => {
+        setAuthUser(user);
+        setAuthReady(true);
+      });
+    }).catch(() => setAuthReady(true));
+    return () => unsubscribe?.();
   }, []);
 
   const load = useCallback(async () => {

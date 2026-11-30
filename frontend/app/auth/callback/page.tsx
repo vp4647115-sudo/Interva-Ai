@@ -6,11 +6,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  completeGoogleRedirect,
   getCurrentFirebaseUser,
   prepareFirebaseAuth,
 } from "@/lib/firebase/auth";
-import { apiClient } from "@/services/api";
 
 export default function OAuthCallbackPage() {
   const router = useRouter();
@@ -22,17 +20,12 @@ export default function OAuthCallbackPage() {
     async function finishGoogleSignIn() {
       try {
         await prepareFirebaseAuth();
-        const result = await completeGoogleRedirect();
-        const user = result?.user ?? await getCurrentFirebaseUser();
+        // Kept only for bookmarks from older deployments. New Google sign-ins
+        // complete in the initiating page via signInWithPopup.
+        const user = await getCurrentFirebaseUser();
         if (!user) {
           if (active) router.replace("/auth/login");
           return;
-        }
-
-        if (result?.user) {
-          void apiClient.sendLoginNotification().catch((notificationError: unknown) => {
-            console.error("Could not queue the login notification email.", notificationError);
-          });
         }
 
         if (active) router.replace("/dashboard");

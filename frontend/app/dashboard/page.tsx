@@ -8,7 +8,7 @@ import { apiClient, DashboardStats, UserOut } from "@/services/api";
 import { ErrorState, Skeleton } from "@/components/ui/States";
 import Sidebar from "@/components/dashboard/Sidebar";
 import RequireOnboarding from "@/components/auth/RequireOnboarding";
-import { firebaseAuth } from "@/lib/firebase/auth";
+import { firebaseAuth, prepareFirebaseAuth } from "@/lib/firebase/auth";
 import { onAuthStateChanged, type User } from "firebase/auth";
 
 export default function DashboardPage() {
@@ -27,10 +27,14 @@ function DashboardContent() {
   const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
-    return onAuthStateChanged(firebaseAuth, (user) => {
-      setAuthUser(user);
-      setAuthReady(true);
-    });
+    let unsubscribe: (() => void) | undefined;
+    void prepareFirebaseAuth().then(() => {
+      unsubscribe = onAuthStateChanged(firebaseAuth, (user) => {
+        setAuthUser(user);
+        setAuthReady(true);
+      });
+    }).catch(() => setAuthReady(true));
+    return () => unsubscribe?.();
   }, []);
 
   const load = useCallback(async () => {

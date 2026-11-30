@@ -51,7 +51,7 @@ const nextConfig = {
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-      { key: "Permissions-Policy", value: "geolocation=(), browsing-topics=()" },
+      { key: "Permissions-Policy", value: "geolocation=()" },
       {
         key: "Content-Security-Policy-Report-Only",
         value: [
@@ -78,7 +78,10 @@ const nextConfig = {
     }
     return [
       {
-        source: "/(.*)",
+        // Firebase uses /__/auth/iframe to restore popup authentication state.
+        // Applying X-Frame-Options: DENY to that proxied helper prevents the
+        // SDK from completing sign-in. Application routes keep every header.
+        source: "/:path((?!__).*)",
         headers,
       },
     ];

@@ -9,19 +9,17 @@ import {
   deleteUser,
   getAuth,
   getAdditionalUserInfo,
-  getRedirectResult,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
-  signInWithRedirect,
+  signInWithPopup,
   signOut,
   updateProfile,
   type Auth,
   type User,
-  type UserCredential,
 } from "firebase/auth";
 import { firebaseConfig } from "./config";
 import { track } from "@/lib/analytics";
@@ -39,7 +37,6 @@ let _app: FirebaseApp | null = null;
 let _auth: Auth | null = null;
 let _persistenceReady: Promise<void> = Promise.resolve();
 let _persistenceError: unknown = null;
-let _googleRedirectResult: Promise<UserCredential | null> | null = null;
 
 function getFirebaseApp(): FirebaseApp {
   if (_app) return _app;
@@ -95,18 +92,14 @@ export async function loginWithEmail(email: string, password: string) {
 export async function loginWithGoogle() {
   const auth = await getReadyFirebaseAuth();
   const provider = new GoogleAuthProvider();
-  await signInWithRedirect(auth, provider);
-}
-
-export async function completeGoogleRedirect(): Promise<UserCredential | null> {
-  const auth = await getReadyFirebaseAuth();
-  _googleRedirectResult ??= getRedirectResult(auth).then((result) => {
-    if (result && getAdditionalUserInfo(result)?.isNewUser) {
-      track("signup_completed", { method: "google" });
-    }
-    return result;
-  });
-  return _googleRedirectResult;
+  // Explicitly showing the account chooser avoids silently reusing the wrong
+  // Google account while retaining Firebase's configured OAuth client.
+  provider.setCustomParameters({ prompt: "select_account" });
+  const credential = await signInWithPopup(auth, provider);
+  if (getAdditionalUserInfo(credential)?.isNewUser) {
+    track("signup_completed", { method: "google" });
+  }
+  return credential;
 }
 
 export async function getCurrentFirebaseUser(): Promise<User | null> {

@@ -14,7 +14,7 @@ import { AuthCard } from "@/components/ui/AuthCard";
 import { AuthTrustPanel } from "@/components/auth/AuthTrustPanel";
 import { PillButton } from "@/components/ui/PillButton";
 import {
-  completeGoogleRedirect,
+  getCurrentFirebaseUser,
   loginWithEmail,
   loginWithGoogle,
   prepareFirebaseAuth,
@@ -72,12 +72,8 @@ export default function LoginPage() {
         await prepareFirebaseAuth();
         if (active) setAuthReady(true);
 
-        const result = await completeGoogleRedirect();
-        if (!result?.user || !active) return;
-
-        setBusy(true);
-        queueLoginNotification();
-        router.replace("/dashboard");
+        // Do not leave an already-restored Firebase session on the login page.
+        if ((await getCurrentFirebaseUser()) && active) router.replace("/dashboard");
       } catch (err) {
         if (!active) return;
         setServerError(friendlyError(err));
@@ -110,8 +106,10 @@ export default function LoginPage() {
     setServerError(null);
     setBusy(true);
     try {
-      await loginWithGoogle();
-      setBusy(false);
+      const credential = await loginWithGoogle();
+      if (!credential.user) throw new Error("Google did not return a signed-in user.");
+      queueLoginNotification();
+      router.replace("/dashboard");
     } catch (err) {
       setServerError(friendlyError(err));
       setBusy(false);
