@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, func, select, update
@@ -74,6 +75,17 @@ async def sync_session(user: CurrentUser, db: AsyncSession = Depends(get_db)) ->
 
     Automatically dispatches the HTML welcome email containing user onboarding details
     from the admin email after onboarding is completed."""
+    try:
+        return await _sync_session(user, db)
+    except SQLAlchemyError as exc:
+        logger.exception("Authentication sync failed because of a database error.")
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Authentication synchronization is temporarily unavailable.",
+        ) from exc
+
+
+async def _sync_session(user: dict[str, Any], db: AsyncSession) -> UserOut:
     await _ensure_profile_row(db, user["claims"])
     await set_database_user_context(db, user["id"])
     profile = await db.scalar(

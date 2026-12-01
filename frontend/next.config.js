@@ -50,9 +50,18 @@ const nextConfig = {
     const headers = [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "DENY" },
+      { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "Permissions-Policy", value: "geolocation=()" },
-      {
+    ];
+    if (process.env.NODE_ENV === "production") {
+      headers.push({
+        key: "Strict-Transport-Security",
+        value: "max-age=31536000; includeSubDomains",
+      });
+      // Next.js development Webpack uses eval-based source maps; keep the
+      // stricter report-only policy on production without allowing unsafe-eval.
+      headers.push({
         key: "Content-Security-Policy-Report-Only",
         value: [
           "default-src 'self'",
@@ -68,12 +77,6 @@ const nextConfig = {
           "media-src 'self' blob:",
           "form-action 'self' https://accounts.google.com",
         ].join("; "),
-      },
-    ];
-    if (process.env.NODE_ENV === "production") {
-      headers.push({
-        key: "Strict-Transport-Security",
-        value: "max-age=31536000; includeSubDomains",
       });
     }
     return [

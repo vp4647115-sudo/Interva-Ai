@@ -31,6 +31,11 @@ service, that function does not run migrations automatically; run
 `alembic upgrade head` from the backend root with the production
 `DATABASE_URL` before sending traffic. Do not create tables from request
 handlers or run schema migrations independently in every serverless instance.
+The authentication sync endpoint reads `account_roles` (revision
+`k6l7m8n9o0p1`); deploying that code against a database that has not been
+migrated can fail after Firebase has successfully verified the user's token.
+For Vercel deployments, apply the current migration head once from a controlled
+release job and verify it with `alembic current` before routing traffic.
 
 ## Certificate previews and sharing
 

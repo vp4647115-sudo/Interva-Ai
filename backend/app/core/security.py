@@ -4,8 +4,10 @@ from __future__ import annotations
 import logging
 
 from firebase_admin import auth as firebase_auth
+from firebase_admin.exceptions import FirebaseError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from google.auth.exceptions import GoogleAuthError
 
 from .config import get_settings
 from .firebase import get_firebase_admin
@@ -34,11 +36,31 @@ def verify_firebase_id_token(token: str) -> dict:
 
     Raises 401 on any invalid/expired/wrong-audience token.
     """
-    app = get_firebase_admin()
+    try:
+        app = get_firebase_admin()
+    except (FirebaseError, GoogleAuthError, OSError, ValueError) as exc:
+        logger.exception("Firebase Admin SDK initialization failed.")
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Firebase authentication is temporarily unavailable.",
+        ) from exc
+
     try:
         return firebase_auth.verify_id_token(token, app=app)
     except firebase_auth.InvalidIdTokenError as exc:
         logger.info("Rejected an invalid or expired Firebase ID token.")
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, "Invalid or expired Firebase ID token"
+        ) from exc
+    except firebase_auth.CertificateFetchError as exc:
+        logger.exception("Firebase signing certificates could not be retrieved.")
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Firebase authentication is temporarily unavailable.",
+        ) from exc
+    except FirebaseError as exc:
+        logger.exception("Firebase ID-token verification failed.")
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Firebase authentication is temporarily unavailable.",
         ) from exc
