@@ -16,7 +16,7 @@ const config: Config = {
         surface: "#FFFFFF",
         "surface-alt": "#F4F6FD",
         border: "#DDE3F5",
-        ink: { primary: "#111111", secondary: "#667085", muted: "#98A2B3" },
+        ink: { primary: "#111111", secondary: "#475467", muted: "#5F697A" },
       },
       fontFamily: {
         sans: ["var(--font-jakarta)", "Inter", "ui-sans-serif", "system-ui"],
