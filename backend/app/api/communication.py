@@ -19,11 +19,15 @@ from ..ai import communication_coach
 from ..ai.communication_coach import MODES, SKILL_LIBRARY
 from ..ai.gemini_client import GeminiError, GeminiQuotaError
 from ..core.config import get_settings
-from ..core.dependencies import CurrentUser
+from ..core.dependencies import CurrentUser, require_candidate
 from ..db.session import get_db
 from ..models.communication import CommunicationSession
 
-router = APIRouter(prefix="/api/communication", tags=["communication"])
+router = APIRouter(
+    prefix="/api/communication",
+    tags=["communication"],
+    dependencies=[Depends(require_candidate)],
+)
 
 # ── Rate limiting ──────────────────────────────────────────────────────────
 

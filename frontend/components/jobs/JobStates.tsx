@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2 } from "lucide-react";
+import { Building } from "lucide-react";
 
 export function JobSkeleton() {
   return (
@@ -28,7 +28,7 @@ export function EmptyJobs({ message, hint }: { message: string; hint?: string })
   return (
     <div className="rounded-card bg-surface p-12 text-center shadow-card">
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary-soft">
-        <Building2 className="h-6 w-6 text-primary" />
+        <Building className="h-6 w-6 text-primary" />
       </span>
       <h3 className="mt-5 text-lg font-extrabold">{message}</h3>
       {hint && <p className="mx-auto mt-2 max-w-sm text-sm text-ink-secondary">{hint}</p>}

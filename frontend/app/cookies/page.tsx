@@ -31,7 +31,7 @@ export default function CookiesPage() {
 
             <p className="text-base leading-8 text-ink-secondary">
               This Cookie Policy explains how Interview AI uses cookies and similar technologies on
-              <strong> www.intervai.vpnpro.in</strong>.
+              <strong> intervai.vpnpro.in</strong>.
             </p>
 
             <div className="mt-10 space-y-8 text-ink-primary">
@@ -164,7 +164,7 @@ export default function CookiesPage() {
                   For questions regarding cookies or privacy, please email <a href="mailto:vp4647115@gmail.com" className="text-primary underline">vp4647115@gmail.com</a>.
                 </p>
                 <p className="mt-2 leading-7 text-ink-secondary">
-                  Website: <a href="https://www.intervai.vpnpro.in" className="text-primary underline">www.intervai.vpnpro.in</a>
+                  Website: <a href="https://intervai.vpnpro.in" className="text-primary underline">intervai.vpnpro.in</a>
                 </p>
               </section>
             </div>

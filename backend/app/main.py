@@ -8,26 +8,44 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .api.admin_questions import router as admin_questions_router
+from .api.account_roles import router as account_roles_router
 from .api.ai_tools import router as ai_tools_router
 from .api.auth import router as auth_router
 from .api.communication import router as communication_router
 from .api.contact import router as contact_router
 from .api.crud import router as crud_router
 from .api.files import router as files_router
+from .api.feature_flags import router as feature_flags_router
 from .api.interview_engine import router as interview_engine_router
 from .api.jobs import router as jobs_router
 from .api.onboarding import router as onboarding_router
 from .api.resume_ai import router as resume_ai_router
 from .api.resume_analysis import router as resume_analysis_router
+from .api.recruiter_onboarding import router as recruiter_onboarding_router
+from .api.public_certificates import router as public_certificates_router
+from .api.recruiter_jobs import public_router as public_jobs_router
+from .api.recruiter_jobs import router as recruiter_jobs_router
 from .core.config import get_settings
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+production = settings.environment.strip().lower() in {"prod", "production"}
+app = FastAPI(
+    title=settings.app_name,
+    version="0.1.0",
+    docs_url=None if production else "/docs",
+    redoc_url=None if production else "/redoc",
+    openapi_url=None if production else "/openapi.json",
+)
 
 app.include_router(auth_router)
+app.include_router(account_roles_router)
+app.include_router(recruiter_onboarding_router)
+app.include_router(recruiter_jobs_router)
+app.include_router(public_jobs_router)
 app.include_router(onboarding_router)
+app.include_router(public_certificates_router)
 app.include_router(crud_router)
 app.include_router(admin_questions_router)
 app.include_router(ai_tools_router)
@@ -38,11 +56,15 @@ app.include_router(resume_ai_router)
 app.include_router(resume_analysis_router)
 app.include_router(files_router)
 app.include_router(interview_engine_router)
+app.include_router(feature_flags_router)
 
 
 @app.get("/")
 async def root() -> dict[str, str]:
-    return {"status": "ok", "service": settings.app_name, "docs": "/docs"}
+    payload = {"status": "ok", "service": settings.app_name}
+    if not production:
+        payload["docs"] = "/docs"
+    return payload
 
 
 @app.get("/health")

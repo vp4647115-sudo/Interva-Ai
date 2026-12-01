@@ -13,8 +13,10 @@ import {
   ProfileOut,
   ResumeEntry,
   SkillEntry,
+  CertificatePreview,
 } from "@/services/api";
 import { ErrorState, Skeleton } from "@/components/ui/States";
+import { CertificatePreviewView } from "@/components/certificates/CertificatePreviewView";
 import RequireOnboarding from "@/components/auth/RequireOnboarding";
 import Sidebar from "@/components/dashboard/Sidebar";
 import { deleteCurrentUser, reauthenticateCurrentUser } from "@/lib/firebase/auth";
@@ -45,6 +47,17 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "security", label: "Security", icon: "🔒" },
 ];
 
+function safeCertificateUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export default function ProfilePage() {
   return (
     <RequireOnboarding>
@@ -74,6 +87,12 @@ function ProfileContent() {
   const [newSkill, setNewSkill] = useState("");
   const [newSkillLevel, setNewSkillLevel] = useState(3);
   const [resumeFile, setResumeFile] = useState("");
+  const [certificatePreview, setCertificatePreview] = useState<CertificatePreview | null>(null);
+  const [certificatePreviewError, setCertificatePreviewError] = useState<string | null>(null);
+  const [certificatePreviewLoading, setCertificatePreviewLoading] = useState(false);
+  const [certificateSaving, setCertificateSaving] = useState(false);
+  const [certificateSharingId, setCertificateSharingId] = useState<string | null>(null);
+  const [appOrigin, setAppOrigin] = useState("");
 
   // Profile edit state
   const [editingProfile, setEditingProfile] = useState(false);
@@ -117,6 +136,10 @@ function ProfileContent() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    setAppOrigin(window.location.origin);
+  }, []);
+
   const startEdit = (id: string, fields: Record<string, string>) => {
     setEditingId(id);
     setDraft(fields);
@@ -153,6 +176,71 @@ function ProfileContent() {
       showToast(message, "error");
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function previewCertificate() {
+    const url = draft.link?.trim();
+    if (!url) return;
+    try {
+      setCertificatePreviewLoading(true);
+      setCertificatePreviewError(null);
+      setCertificatePreview(await apiClient.previewCertificate(url));
+    } catch (e) {
+      setCertificatePreview(null);
+      setCertificatePreviewError(
+        e instanceof Error ? e.message : "Certificate preview could not be prepared."
+      );
+    } finally {
+      setCertificatePreviewLoading(false);
+    }
+  }
+
+  async function saveCertificate() {
+    if (!editingId) return;
+    const payload = {
+      name: draft.name?.trim() ?? "",
+      issuer: draft.issuer?.trim() || null,
+      cert_id: draft.cert_id?.trim() || null,
+      link: draft.link?.trim() || null,
+      issue_date: draft.issue_date || null,
+      expiration_date: draft.expiration_date || null,
+    };
+    try {
+      setCertificateSaving(true);
+      await run(() =>
+        editingId === "new-certificate"
+          ? apiClient.addCertificate(payload)
+          : apiClient.updateCertificate(editingId, payload)
+      );
+      setCertificatePreview(null);
+      setCertificatePreviewError(null);
+    } finally {
+      setCertificateSaving(false);
+    }
+  }
+
+  async function setCertificateSharing(id: string, enabled: boolean) {
+    try {
+      setCertificateSharingId(id);
+      await apiClient.setCertificateSharing(id, enabled);
+      await load();
+      showToast(enabled ? "Certificate sharing enabled." : "Certificate sharing disabled.", "success");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Certificate sharing could not be updated.";
+      showToast(message, "error");
+    } finally {
+      setCertificateSharingId(null);
+    }
+  }
+
+  async function copyCertificateShareLink(token: string) {
+    const shareUrl = `${window.location.origin}/certificate/${token}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast("Share link copied.", "success");
+    } catch {
+      showToast("Could not copy the link. Select and copy the share URL instead.", "error");
     }
   }
 
@@ -722,35 +810,240 @@ function ProfileContent() {
 
             {/* ── CERTIFICATES TAB ── */}
             {tab === "certificates" && (
-              <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+              <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-lg font-bold">Certificates</h2>
+                  <div>
+                    <h2 className="text-lg font-bold">Certificates</h2>
+                    <p className="mt-1 text-sm text-ink-secondary">
+                      Preview public certificate links. Sharing stays private until you enable it.
+                    </p>
+                  </div>
                   <button
-                    onClick={() => startEdit("new-certificate", { name: "", link: "", cert_id: "" })}
-                    className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90"
+                    onClick={() => {
+                      setCertificatePreview(null);
+                      setCertificatePreviewError(null);
+                      startEdit("new-certificate", {
+                        name: "",
+                        issuer: "",
+                        link: "",
+                        cert_id: "",
+                        issue_date: "",
+                        expiration_date: "",
+                      });
+                    }}
+                    className="min-h-10 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
                     Add Certificate
                   </button>
                 </div>
-                <ItemList
-                  emptyLabel="No certificates added yet."
-                  items={certificates.map((c) => ({ id: c.id, title: c.name, subtitle: c.cert_id ? `Certificate ID: ${c.cert_id}` : undefined, meta: c.link ?? undefined }))}
-                  onEdit={(id) => {
-                    const c = certificates.find((x) => x.id === id)!;
-                    startEdit(id, { name: c.name, link: c.link ?? "", cert_id: c.cert_id ?? "" });
-                  }}
-                  onDelete={(id) => void run(() => apiClient.deleteCertificate(id))}
-                  editForm={editingId ? (
-                    <EditForm
-                      fields={[{ name: "name", label: "Certificate name", required: true }, { name: "cert_id", label: "Certificate ID" }, { name: "link", label: "Certificate link", type: "url" }]}
-                      draft={draft}
-                      setDraft={setDraft}
-                      onSave={() => void run(() => apiClient.addCertificate({ name: draft.name, cert_id: draft.cert_id || null, link: draft.link || null }).then(() => editingId === "new-certificate" ? undefined : apiClient.deleteCertificate(editingId)))}
-                      onCancel={cancelEdit}
-                    />
-                  ) : null}
-                />
-              </div>
+
+                {certificates.length === 0 && editingId !== "new-certificate" && (
+                  <p className="rounded-xl bg-surface-alt p-5 text-sm text-ink-secondary">
+                    No certificates added yet.
+                  </p>
+                )}
+
+                <div className="space-y-4">
+                  {certificates.map((certificate) => {
+                    const shareUrl = certificate.share_token && appOrigin
+                      ? `${appOrigin}/certificate/${certificate.share_token}`
+                      : "";
+                    const sourceUrl = safeCertificateUrl(certificate.link);
+                    return (
+                      <article key={certificate.id} className="rounded-xl border border-border bg-white p-4 sm:p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <h3 className="break-words font-bold text-ink-primary">{certificate.name}</h3>
+                            {certificate.issuer && (
+                              <p className="mt-1 text-sm text-ink-secondary">Issued by {certificate.issuer}</p>
+                            )}
+                            {certificate.cert_id && (
+                              <p className="mt-1 break-all text-sm text-ink-secondary">Credential ID: {certificate.cert_id}</p>
+                            )}
+                            {(certificate.issue_date || certificate.expiration_date) && (
+                              <p className="mt-1 text-sm text-ink-secondary">
+                                {certificate.issue_date ? `Issued ${certificate.issue_date}` : ""}
+                                {certificate.issue_date && certificate.expiration_date ? " · " : ""}
+                                {certificate.expiration_date ? `Expires ${certificate.expiration_date}` : ""}
+                              </p>
+                            )}
+                            <p className="mt-2 text-xs font-semibold text-ink-secondary">
+                              Verification: not checked by an official issuer · Last checked:{" "}
+                              {certificate.last_checked_at
+                                ? new Date(certificate.last_checked_at).toLocaleString()
+                                : "never"}
+                            </p>
+                            {sourceUrl && (
+                              <a
+                                href={sourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                referrerPolicy="no-referrer"
+                                className="mt-2 inline-block break-all text-sm font-semibold text-primary underline"
+                              >
+                                Open original certificate
+                              </a>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              onClick={() => {
+                                setCertificatePreview(null);
+                                setCertificatePreviewError(null);
+                                startEdit(certificate.id, {
+                                  name: certificate.name,
+                                  issuer: certificate.issuer ?? "",
+                                  link: certificate.link ?? "",
+                                  cert_id: certificate.cert_id ?? "",
+                                  issue_date: certificate.issue_date ?? "",
+                                  expiration_date: certificate.expiration_date ?? "",
+                                });
+                              }}
+                              className="min-h-9 rounded-pill border border-border px-3 py-1.5 text-xs font-bold text-ink-primary hover:bg-surface-alt"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => void run(() => apiClient.deleteCertificate(certificate.id))}
+                              className="min-h-9 rounded-pill border border-error/30 px-3 py-1.5 text-xs font-bold text-error hover:bg-error-soft"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                        {shareUrl && (
+                          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                            <input
+                              readOnly
+                              aria-label={`Share URL for ${certificate.name}`}
+                              value={shareUrl}
+                              className="min-w-0 flex-1 rounded-input border border-border bg-surface-alt px-3 py-2 text-xs text-ink-secondary"
+                            />
+                            <button
+                              onClick={() => void copyCertificateShareLink(certificate.share_token!)}
+                              className="min-h-10 rounded-pill border border-primary px-4 py-2 text-xs font-bold text-primary hover:bg-primary-soft"
+                            >
+                              Copy share link
+                            </button>
+                          </div>
+                        )}
+                        {certificate.share_token && (
+                          <p className="mt-2 text-xs leading-5 text-ink-secondary">
+                            Anyone with this share link can view the listed certificate details. You can revoke it at any time.
+                          </p>
+                        )}
+                        <div className="mt-3">
+                          <button
+                            disabled={certificateSharingId === certificate.id}
+                            onClick={() => void setCertificateSharing(certificate.id, !certificate.share_token)}
+                            className="min-h-10 rounded-pill bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-50"
+                          >
+                            {certificateSharingId === certificate.id
+                              ? "Updating…"
+                              : certificate.share_token
+                                ? "Disable public sharing"
+                                : "Create share link"}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {(editingId === "new-certificate" || certificates.some((item) => item.id === editingId)) && (
+                  <div className="mt-5 rounded-xl border border-border bg-surface-alt p-4 sm:p-5">
+                    <h3 className="font-bold text-ink-primary">
+                      {editingId === "new-certificate" ? "Add a certificate" : "Edit certificate"}
+                    </h3>
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      {[
+                        { name: "name", label: "Certificate title", required: true, type: "text" },
+                        { name: "issuer", label: "Issuing organization", required: false, type: "text" },
+                        { name: "cert_id", label: "Credential ID", required: false, type: "text" },
+                        { name: "link", label: "Certificate URL (HTTPS)", required: false, type: "url" },
+                        { name: "issue_date", label: "Issue date", required: false, type: "date" },
+                        { name: "expiration_date", label: "Expiration date", required: false, type: "date" },
+                      ].map((field) => (
+                        <label key={field.name} className="block text-sm font-semibold text-ink-primary">
+                          {field.label}
+                          <input
+                            type={field.type}
+                            required={field.required}
+                            maxLength={
+                              field.name === "name" || field.name === "issuer"
+                                ? 200
+                                : field.name === "cert_id"
+                                  ? 100
+                                  : field.name === "link"
+                                    ? 500
+                                    : undefined
+                            }
+                            value={draft[field.name] ?? ""}
+                            onChange={(event) => {
+                              setDraft((current) => ({ ...current, [field.name]: event.target.value }));
+                              setCertificatePreview(null);
+                              setCertificatePreviewError(null);
+                            }}
+                            className="mt-1.5 min-h-11 w-full rounded-input border border-border bg-white px-3 py-2 text-sm"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-xs leading-5 text-ink-secondary">
+                      Previewing only displays the source; it does not authenticate the certificate. Private links and sign-in protected pages may not preview.
+                    </p>
+                    {certificatePreviewError && (
+                      <p role="alert" className="mt-3 rounded-lg bg-error-soft p-3 text-sm text-error">
+                        {certificatePreviewError}
+                      </p>
+                    )}
+                    {certificatePreview && (
+                      <div className="mt-4">
+                        <p role="status" className="mb-2 text-sm font-bold text-ink-secondary">
+                          Detected: {certificatePreview.provider ?? "Public webpage"} · verification not performed
+                        </p>
+                        <CertificatePreviewView
+                          key={certificatePreview.source_url}
+                          title={draft.name || "Certificate"}
+                          sourceUrl={certificatePreview.source_url}
+                          previewUrl={certificatePreview.preview_url}
+                          previewMode={certificatePreview.preview_mode}
+                        />
+                      </div>
+                    )}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        disabled={!draft.link?.trim() || certificatePreviewLoading}
+                        onClick={() => void previewCertificate()}
+                        className="min-h-10 rounded-pill border border-primary px-4 py-2 text-sm font-bold text-primary disabled:opacity-50"
+                      >
+                        {certificatePreviewLoading ? "Preparing preview…" : "Preview Certificate"}
+                      </button>
+                      <button
+                        disabled={!draft.name?.trim() || certificateSaving}
+                        onClick={() => void saveCertificate()}
+                        className="min-h-10 rounded-pill bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary-hover disabled:opacity-50"
+                      >
+                        {certificateSaving
+                          ? "Saving…"
+                          : editingId === "new-certificate"
+                            ? "Add Certificate"
+                            : "Save Changes"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          cancelEdit();
+                          setCertificatePreview(null);
+                          setCertificatePreviewError(null);
+                        }}
+                        className="min-h-10 rounded-pill border border-border px-4 py-2 text-sm font-bold text-ink-secondary"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
             )}
 
             {/* ── SKILLS TAB ── */}

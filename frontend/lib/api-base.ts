@@ -1,4 +1,4 @@
-const API_ORIGIN = new URL(
+export const API_ORIGIN = new URL(
   process.env.NEXT_PUBLIC_API_URL ?? "https://nextapi.vpnpro.in"
 ).origin;
 

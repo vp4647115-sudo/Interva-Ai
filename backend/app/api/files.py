@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 
-from ..core.dependencies import CurrentUser
+from ..core.dependencies import CurrentUser, require_candidate
 from ..core.storage import (
     StorageError,
     delete_user_file,
@@ -22,7 +22,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from ..models.phase3 import Resume
 
-router = APIRouter(prefix="/api/files", tags=["files"])
+router = APIRouter(
+    prefix="/api/files",
+    tags=["files"],
+    dependencies=[Depends(require_candidate)],
+)
 
 RESUME_TYPES = {
     "application/pdf": ".pdf",

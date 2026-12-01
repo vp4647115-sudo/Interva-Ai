@@ -3,6 +3,8 @@
 import Link from "next/link";
 import {
   Bot, FileText, Mail, MessagesSquare, Languages, Sparkles,
+  BriefcaseBusiness, UsersRound, FileSearch, GitBranch, PlugZap, CalendarDays,
+  ChartNoAxesCombined, ClipboardCheck,
 } from "lucide-react";
 
 const features = [
@@ -146,6 +148,160 @@ export function FeatureGrid() {
             <div className="mt-5"><FeatureArt kind={f.art} /></div>
           </article>
         ))}
+      </div>
+    </section>
+  );
+}
+
+const hiringFeatures = [
+  {
+    icon: MessagesSquare,
+    title: "AI Interview Practice",
+    description:
+      "Practice role-specific interviews and get structured feedback to improve your next answer.",
+    status: "Available now",
+    href: "/mock-interviews",
+  },
+  {
+    icon: ChartNoAxesCombined,
+    title: "Score & Analyze",
+    description:
+      "Review interview results and structured feedback from your practice sessions.",
+    status: "Available now",
+    href: "/mock-interviews",
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: "Create a Job Post",
+    description:
+      "Create roles and share a dedicated application link with candidates.",
+    status: "Coming soon",
+  },
+  {
+    icon: UsersRound,
+    title: "Collect Applications",
+    description:
+      "Receive candidate applications and organize profiles in a recruiter workspace.",
+    status: "Coming soon",
+  },
+  {
+    icon: FileSearch,
+    title: "Evaluate Resumes",
+    description:
+      "Review applicant resumes against role-specific criteria with clear, human-reviewed insights.",
+    status: "Coming soon",
+  },
+  {
+    icon: Mail,
+    title: "Interview Invitations",
+    description:
+      "Invite candidates to interview with a clear, consent-aware hiring workflow.",
+    status: "Coming soon",
+  },
+  {
+    icon: GitBranch,
+    title: "Hiring Stages & Tracking",
+    description:
+      "Keep applications organized as they move through your recruitment process.",
+    status: "Coming soon",
+  },
+  {
+    icon: PlugZap,
+    title: "ATS Integrations",
+    description:
+      "Connect recruitment tools and keep candidate workflows in sync.",
+    status: "Coming soon",
+  },
+  {
+    icon: CalendarDays,
+    title: "Team & Calendar Tools",
+    description:
+      "Coordinate interview schedules and team updates in one workspace.",
+    status: "Coming soon",
+  },
+  {
+    icon: ClipboardCheck,
+    title: "Cross-Role Evaluation",
+    description:
+      "Compare role-related interview feedback consistently across open positions.",
+    status: "Coming soon",
+  },
+];
+
+export function HiringFeatureCards() {
+  return (
+    <section
+      id="hiring-features"
+      aria-labelledby="hiring-features-title"
+      className="bg-white px-4 py-16 sm:px-6 sm:py-20"
+    >
+      <div className="mx-auto max-w-6xl">
+        <p className="text-center text-xs font-extrabold uppercase tracking-[0.18em] text-primary">
+          IntervAi hiring workspace
+        </p>
+        <h2
+          id="hiring-features-title"
+          className="mx-auto mt-3 max-w-3xl text-center text-3xl font-extrabold tracking-tight text-ink-primary md:text-4xl"
+        >
+          Better interviews today. More hiring tools on the way.
+        </h2>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-sm leading-6 text-ink-secondary sm:text-base">
+          Explore interview practice that is available now, alongside upcoming
+          tools for teams managing the hiring process.
+        </p>
+
+        <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {hiringFeatures.map((feature) => {
+            const Icon = feature.icon;
+            const card = (
+              <article
+                className={`group flex h-full min-h-72 flex-col items-center rounded-card bg-gradient-to-br from-primary-hover to-primary px-6 py-7 text-center text-white shadow-card transition duration-200 ${
+                  feature.href
+                    ? "hover:-translate-y-1 hover:shadow-modal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary motion-reduce:transform-none"
+                    : ""
+                }`}
+              >
+                <span className="flex h-20 w-20 items-center justify-center rounded-full bg-white/90 text-primary shadow-sm transition-transform duration-200 group-hover:scale-105 motion-reduce:transform-none">
+                  <Icon aria-hidden="true" className="h-9 w-9" strokeWidth={1.7} />
+                </span>
+                <span
+                  className={`mt-5 inline-flex rounded-pill px-3 py-1 text-[11px] font-extrabold ${
+                    feature.href
+                      ? "bg-success-soft text-success"
+                      : "bg-white/15 text-white"
+                  }`}
+                >
+                  {feature.status}
+                </span>
+                <h3 className="mt-3 text-xl font-extrabold">{feature.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-white/90">
+                  {feature.description}
+                </p>
+                {feature.href && (
+                  <span className="mt-auto inline-flex items-center gap-2 pt-5 text-sm font-bold">
+                    Explore feature <span aria-hidden="true">→</span>
+                  </span>
+                )}
+              </article>
+            );
+
+            return feature.href ? (
+              <Link
+                key={feature.title}
+                href={feature.href}
+                className="rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                aria-label={`${feature.title} — available now`}
+              >
+                {card}
+              </Link>
+            ) : (
+              <div key={feature.title}>{card}</div>
+            );
+          })}
+        </div>
+        <p className="mt-6 text-center text-xs leading-5 text-ink-muted">
+          Features marked “Coming soon” are planned and are not available yet.
+        </p>
       </div>
     </section>
   );

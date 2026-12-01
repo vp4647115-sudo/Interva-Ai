@@ -22,7 +22,8 @@ let apiBase = "";
 for (const filename of files) {
   entries[filename] = new Uint8Array(await readFile(resolve(extensionRoot, filename)));
 }
-entries["config.js"] = new TextEncoder().encode(`window.BUDDY_CONFIG = Object.freeze({ apiBase: ${JSON.stringify(apiBase)} });`);
+const firebaseApiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "";
+entries["config.js"] = new TextEncoder().encode(`window.BUDDY_CONFIG = Object.freeze({ apiBase: ${JSON.stringify(apiBase)}, firebaseApiKey: ${JSON.stringify(firebaseApiKey)} });`);
 
 await writeFile(archivePath, zipSync(entries, { level: 9 }));
 console.info(`Packaged Buddy extension (${Object.keys(entries).length} files) at public/buddy-extension.zip`);

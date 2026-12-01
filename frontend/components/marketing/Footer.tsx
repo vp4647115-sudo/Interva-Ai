@@ -1,7 +1,5 @@
 "use client";
 
-import { useState } from "react";
-
 /* Design tokens from design.md §3–5 (rule.md §3 — no ad hoc hex colors). */
 
 type NavLink = { label: string; href: string };
@@ -43,17 +41,13 @@ const NAV_COLUMNS: NavColumn[] = [
     links: [
       { label: "Documentation", href: "/documentation" },
       { label: "API Reference", href: "/documentation" },
-      { label: "SDKs & Libraries", href: "/documentation" },
-      { label: "Status & Updates", href: "/blog" },
     ],
   },
   {
     title: "Community",
     links: [
-      { label: "Discord", href: "/contact" },
-      { label: "Community", href: "/about" },
-      { label: "Events & Webinars", href: "/blog" },
-      { label: "Success Stories", href: "/blog" },
+      { label: "About IntervAi", href: "/about" },
+      { label: "Interviews on the Blog", href: "/blog" },
     ],
   },
   {
@@ -108,57 +102,16 @@ function SocialIcon({ label, href, iconPath }: (typeof SOCIAL_LINKS)[number]) {
 }
 
 function NewsletterForm() {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setStatus("error");
-      return;
-    }
-    setStatus("success");
-    setEmail("");
-  }
-
   return (
-    <form onSubmit={handleSubmit} noValidate className="mt-5">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <label htmlFor="newsletter-email" className="sr-only">
-          Email address
-        </label>
-        <input
-          id="newsletter-email"
-          type="email"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            setStatus("idle");
-          }}
-          placeholder="Enter your email"
-          className="w-full rounded-input border border-border bg-surface px-4 py-2.5 text-sm text-ink-primary placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
-        <button
-          type="submit"
-          className="shrink-0 rounded-input bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-primary/40"
-        >
-          Subscribe
-        </button>
-      </div>
-      <p
-        role="status"
-        aria-live="polite"
-        className={`mt-2 min-h-[1.25rem] text-xs ${
-          status === "success" ? "text-success" : status === "error" ? "text-error" : "text-ink-muted"
-        }`}
+    <div className="mt-5">
+      <p className="text-xs leading-5 text-ink-muted">Interview tips, guides, and product news.</p>
+      <a
+        href="/blog"
+        className="mt-3 inline-flex rounded-input border border-primary px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-white focus:outline-none focus:ring-2 focus:ring-primary/40"
       >
-        {status === "success"
-          ? "You're subscribed! Welcome aboard 🎉"
-          : status === "error"
-            ? "Please enter a valid email address."
-            : "Interview tips and product updates. No spam."}
-      </p>
-    </form>
+        Browse updates
+      </a>
+    </div>
   );
 }
 

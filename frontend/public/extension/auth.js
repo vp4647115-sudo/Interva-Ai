@@ -1,5 +1,5 @@
 (() => {
-  const API_KEY = "AIzaSyAElo858z5FEHm-l0WzPCnTv5oVZ4H76rk";
+  const API_KEY = window.BUDDY_CONFIG?.firebaseApiKey || "";
   const AUTH_URL = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${API_KEY}`;
   const TOKEN_URL = `https://securetoken.googleapis.com/v1/token?key=${API_KEY}`;
 

@@ -15,12 +15,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..ai.gemini_client import GeminiError, GeminiQuotaError, GeminiTemporaryError, generate_structured
 from ..core.config import get_settings
-from ..core.dependencies import OptionalUser
+from ..core.dependencies import CurrentUser, require_candidate
 from ..db.session import get_db
 from ..models.onboarding import Certificate, Education, Experience, Skill
 from ..models.profile import CandidateProfile
 
-router = APIRouter(prefix="/api/ai", tags=["ai-tools"])
+router = APIRouter(
+    prefix="/api/ai",
+    tags=["ai-tools"],
+    dependencies=[Depends(require_candidate)],
+)
 
 _COVER_LETTER_SKILL_FILE = Path(__file__).resolve().parents[2] / "skills" / "cover-letter-maker.md"
 
@@ -117,7 +121,7 @@ async def _candidate_evidence(
 @router.post("/cover-letter")
 async def generate_cover_letter(
     payload: CoverLetterRequest,
-    user: OptionalUser = None,
+    user: CurrentUser,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Generate a truthful, role-targeted cover letter."""
@@ -144,7 +148,7 @@ class BuddyRequest(BaseModel):
 
 
 @router.post("/interview-buddy")
-async def interview_buddy(payload: BuddyRequest, user: OptionalUser = None) -> dict[str, Any]:
+async def interview_buddy(payload: BuddyRequest, user: CurrentUser) -> dict[str, Any]:
     """Answer an interview-prep question with a model answer and coaching."""
     history_text = "\n".join(
         f"{m.get('role', 'user')}: {m.get('content', '')[:500]}" for m in payload.history[-6:]
@@ -180,7 +184,7 @@ class MockAnswerRequest(BaseModel):
 
 
 @router.post("/mock/question")
-async def mock_question(payload: MockStartRequest, user: OptionalUser = None) -> dict[str, Any]:
+async def mock_question(payload: MockStartRequest, user: CurrentUser) -> dict[str, Any]:
     """Generate the next mock interview question."""
     result = await _ai(
         "You are a senior technical interviewer. Ask one realistic interview question at a time. "
@@ -194,7 +198,7 @@ async def mock_question(payload: MockStartRequest, user: OptionalUser = None) ->
 
 
 @router.post("/mock/evaluate")
-async def mock_evaluate(payload: MockAnswerRequest, user: OptionalUser = None) -> dict[str, Any]:
+async def mock_evaluate(payload: MockAnswerRequest, user: CurrentUser) -> dict[str, Any]:
     """Evaluate a candidate's answer with structured, evidence-based feedback."""
     result = await _ai(
         "You are a senior technical interviewer evaluating a candidate's answer. Be fair and specific. "
@@ -218,7 +222,7 @@ class WhiteboardAuditRequest(BaseModel):
 
 
 @router.post("/whiteboard/audit")
-async def audit_whiteboard(payload: WhiteboardAuditRequest, user: OptionalUser = None) -> dict[str, Any]:
+async def audit_whiteboard(payload: WhiteboardAuditRequest, user: CurrentUser) -> dict[str, Any]:
     """Staff Engineer post-mortem audit of a candidate's whiteboarding solution."""
     try:
         result = await _ai(

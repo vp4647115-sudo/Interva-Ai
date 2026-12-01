@@ -133,7 +133,14 @@ def test_me_auto_creates_candidate_profile(client: TestClient) -> None:
         def __init__(self) -> None:
             self.added: list[CandidateProfile] = []
 
-        async def scalar(self, *args, **kwargs):
+        def get_bind(self):
+            from types import SimpleNamespace
+
+            return SimpleNamespace(dialect=SimpleNamespace(name="sqlite"))
+
+        async def scalar(self, statement, *args, **kwargs):
+            if "candidate_profiles" not in str(statement):
+                return None
             return created_profiles[0] if created_profiles else None
 
         def add(self, obj: CandidateProfile) -> None:

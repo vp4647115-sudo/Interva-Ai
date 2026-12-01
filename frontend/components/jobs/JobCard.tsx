@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { Bookmark, Briefcase, Building2, Clock, MapPin, Wallet } from "lucide-react";
+import { Bookmark, Briefcase, Building, Clock, MapPin, Wallet } from "lucide-react";
 import { formatSalary, timeAgo, type Job } from "@/services/jobs";
 
 const SAVED_KEY = "intervai-saved-jobs";
@@ -38,7 +38,7 @@ export default function JobCard({ job, onOpen }: { job: Job; onOpen: (job: Job) 
             <h3 className="truncate font-extrabold text-ink-primary group-hover:text-primary">{job.title}</h3>
           </button>
           <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-ink-secondary">
-            <Building2 className="h-3.5 w-3.5 shrink-0" /> {job.company ?? "Company not listed"}
+            <Building className="h-3.5 w-3.5 shrink-0" /> {job.company ?? "Company not listed"}
           </p>
         </div>
         {job.workplaceType && (

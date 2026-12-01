@@ -84,7 +84,7 @@ export default function ContactPage() {
               <h3 className="text-xl font-bold text-ink-primary">Interview AI</h3>
               <p className="mt-2 text-ink-secondary">Prepare Better. Communicate Better. Interview Better.</p>
               <p className="mt-2 text-ink-secondary">
-                <a href="https://www.intervai.vpnpro.in" className="text-primary underline">www.intervai.vpnpro.in</a>
+                <a href="https://intervai.vpnpro.in" className="text-primary underline">intervai.vpnpro.in</a>
               </p>
             </div>
           </div>

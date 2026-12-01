@@ -32,6 +32,25 @@ service, that function does not run migrations automatically; run
 `DATABASE_URL` before sending traffic. Do not create tables from request
 handlers or run schema migrations independently in every serverless instance.
 
+## Certificate previews and sharing
+
+The certificate preview feature extends the existing `certificates` table via
+Alembic revision `m9n0o1p2q3r4`. Test the migration and its PostgreSQL row-level
+security policies in staging before production deployment. Owner operations
+require the transaction-local `app.user_id`; public reads are limited to rows
+with an explicitly enabled share token. Verify that disabling or changing a
+certificate invalidates the previous public URL.
+
+Certificate URLs are classified without fetching them from the backend. The
+browser attempts direct PDF/image previews and Google's public Drive preview;
+Credly, LinkedIn, and other pages use an external-link fallback. This avoids
+server-side requests to user-supplied hosts. A successful preview is not issuer
+verification: status remains `unverified` unless a future official verifier is
+integrated. Share URLs are bearer links; anyone who has one can view the
+certificate metadata and original URL. Owners should enable sharing only for
+information they intend to make public and can revoke the link from their
+profile.
+
 Keep all service-account keys, API keys, passwords, and database credentials in Railway's secret variables. Never put them in the frontend or commit them to Git.
 
 ## Connect Vercel

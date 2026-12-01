@@ -89,6 +89,25 @@ export default function OnboardingPage() {
   const load = useCallback(async () => {
     if (!authUser) return;
     try {
+      const me = await apiClient.sync();
+      if (!me.account_role) {
+        router.replace("/onboarding/role");
+        return;
+      }
+      if (me.account_role === "admin") {
+        router.replace("/");
+        return;
+      }
+      if (me.account_role === "recruiter") {
+        router.replace(
+          me.onboarding_completed ? "/recruiter/dashboard" : "/onboarding/recruiter",
+        );
+        return;
+      }
+      if (me.onboarding_completed) {
+        router.replace("/dashboard");
+        return;
+      }
       const wizard = await apiClient.getWizardState();
       setState(wizard);
       const [profile, edu, exp, skl, certs, prf] = await Promise.all([
@@ -109,7 +128,7 @@ export default function OnboardingPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load onboarding.");
     }
-  }, [authUser]);
+  }, [authUser, router]);
 
   useEffect(() => {
     if (authReady && authUser) void load();
@@ -129,7 +148,11 @@ export default function OnboardingPage() {
         if (active && me.onboarding_completed) {
           router.replace("/dashboard");
         }
-      }).catch(() => {});
+      }).catch((syncError: unknown) => {
+        if (active) {
+          setError(syncError instanceof Error ? syncError.message : "Unable to verify onboarding status.");
+        }
+      });
     }
     return () => {
       active = false;

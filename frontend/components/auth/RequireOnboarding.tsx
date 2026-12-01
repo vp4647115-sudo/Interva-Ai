@@ -18,10 +18,12 @@ import { ErrorState, Skeleton } from "@/components/ui/States";
 export default function RequireOnboarding({
   children,
   allowIncomplete = false,
+  requiredRole = "candidate",
 }: {
   children: React.ReactNode;
   /** Keep authenticated first-time users on pages, such as the dashboard, that they may use before onboarding. */
   allowIncomplete?: boolean;
+  requiredRole?: "candidate" | "recruiter";
 }) {
   const router = useRouter();
   const [checked, setChecked] = useState(false);
@@ -42,11 +44,36 @@ export default function RequireOnboarding({
         }
         try {
           const me = await apiClient.sync();
-          if (!cancelled && !allowIncomplete && !me.onboarding_completed) {
-            router.replace("/onboarding");
+          if (cancelled) return;
+          if (!me.account_role) {
+            router.replace("/onboarding/role");
             return;
           }
-          if (!cancelled) setChecked(true);
+          if (me.account_role === "admin") {
+            router.replace("/");
+            return;
+          }
+          if (me.account_role !== requiredRole) {
+            if (me.account_role === "recruiter") {
+              router.replace(
+                me.onboarding_completed ? "/recruiter/dashboard" : "/onboarding/recruiter",
+              );
+            } else {
+              router.replace(
+                me.onboarding_completed
+                  ? "/dashboard"
+                  : requiredRole === "recruiter"
+                    ? "/onboarding/role"
+                    : "/onboarding",
+              );
+            }
+            return;
+          }
+          if (!allowIncomplete && !me.onboarding_completed) {
+            router.replace(requiredRole === "recruiter" ? "/onboarding/recruiter" : "/onboarding");
+            return;
+          }
+          setChecked(true);
         } catch (err) {
           // Keep the signed-in user on a retryable error screen when the API is unavailable.
           if (!cancelled) setError(err instanceof Error ? err.message : "Unable to check onboarding status.");
@@ -59,7 +86,7 @@ export default function RequireOnboarding({
       cancelled = true;
       unsub?.();
     };
-  }, [allowIncomplete, router]);
+  }, [allowIncomplete, requiredRole, router]);
 
   if (error) return <ErrorState message={error} onRetry={() => window.location.reload()} />;
 

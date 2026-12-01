@@ -11,7 +11,53 @@ export interface UserOut {
   email_verified: boolean;
   onboarding_completed: boolean;
   welcome_email_sent: boolean;
+  account_role: "candidate" | "recruiter" | "admin" | null;
+  profile_completion_status: "not_started" | "in_progress" | "complete";
 }
+
+export interface AccountRoleOut {
+  account_role: "candidate" | "recruiter" | "admin" | null;
+  onboarding_completed: boolean;
+  onboarding_completed_at: string | null;
+  profile_completion_status: "not_started" | "in_progress" | "complete";
+}
+
+export interface FeatureFlags {
+  ats_enabled: boolean;
+}
+
+export interface RecruiterOnboarding {
+  user_id: string;
+  organization_id: string;
+  full_name: string;
+  official_email: string;
+  mobile_number: string;
+  mobile_verified: boolean;
+  job_title: string;
+  department: string | null;
+  linkedin_url: string | null;
+  work_experience: string | null;
+  company_name: string;
+  company_website: string;
+  company_email_domain: string;
+  company_location: string;
+  company_industry: string;
+  company_size: string;
+  company_linkedin_url: string | null;
+  company_registration_information: string | null;
+  company_verification_status:
+    | "domain_verified"
+    | "admin_verified"
+    | "pending_review"
+    | "rejected";
+  onboarding_completed: boolean;
+}
+
+export interface RecruiterOnboardingInput
+  extends Omit<
+    RecruiterOnboarding,
+    "user_id" | "organization_id" | "mobile_verified" | "company_verification_status" | "onboarding_completed"
+  > {}
 
 export interface ProfileOut {
   id: string;
@@ -70,7 +116,29 @@ export interface CertificateEntry {
   name: string;
   cert_id: string | null;
   link: string | null;
+  issuer: string | null;
+  issue_date: string | null;
+  expiration_date: string | null;
   storage_key?: string | null;
+  certificate_type: string;
+  verification_status: string;
+  preview_metadata: {
+    provider: string | null;
+    preview_mode: string | null;
+    preview_url: string | null;
+  } | null;
+  last_checked_at: string | null;
+  share_token: string | null;
+}
+
+export interface CertificatePreview {
+  source_url: string;
+  certificate_type: string;
+  provider: string | null;
+  preview_mode: "pdf" | "image" | "provider_preview" | "link";
+  preview_url: string | null;
+  verification_status: "unverified";
+  notice: string;
 }
 
 export interface Preferences {
@@ -134,6 +202,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const apiClient = {
   me: () => request<UserOut>("/auth/me"),
   sync: () => request<UserOut>("/auth/sync", { method: "POST" }),
+  getAccountRole: () => request<AccountRoleOut>("/auth/account-role"),
+  selectAccountRole: (account_role: "candidate" | "recruiter") =>
+    request<AccountRoleOut>("/auth/account-role", {
+      method: "PUT",
+      body: JSON.stringify({ account_role }),
+    }),
+  getFeatureFlags: () => request<FeatureFlags>("/features"),
+  getRecruiterOnboarding: () =>
+    request<RecruiterOnboarding | null>("/recruiter/onboarding"),
+  saveRecruiterOnboarding: (payload: RecruiterOnboardingInput) =>
+    request<RecruiterOnboarding>("/recruiter/onboarding", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
   deleteAccount: () => request<{ message: string }>("/auth/account", { method: "DELETE" }),
   sendLoginNotification: () =>
     request<{ message: string }>("/auth/login-notification", { method: "POST" }),
@@ -188,10 +270,42 @@ export const apiClient = {
 
   // Certificates
   listCertificates: () => request<CertificateEntry[]>("/onboarding/certificates"),
-  addCertificate: (entry: { name: string; cert_id?: string | null; link?: string | null }) =>
+  previewCertificate: (url: string) =>
+    request<CertificatePreview>("/onboarding/certificates/preview", {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    }),
+  addCertificate: (entry: {
+    name: string;
+    issuer?: string | null;
+    cert_id?: string | null;
+    link?: string | null;
+    issue_date?: string | null;
+    expiration_date?: string | null;
+  }) =>
     request<CertificateEntry>("/onboarding/certificates", {
       method: "POST",
       body: JSON.stringify(entry),
+    }),
+  updateCertificate: (
+    id: string,
+    entry: {
+      name: string;
+      issuer?: string | null;
+      cert_id?: string | null;
+      link?: string | null;
+      issue_date?: string | null;
+      expiration_date?: string | null;
+    },
+  ) =>
+    request<CertificateEntry>(`/onboarding/certificates/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(entry),
+    }),
+  setCertificateSharing: (id: string, enabled: boolean) =>
+    request<CertificateEntry>(`/onboarding/certificates/${id}/share`, {
+      method: "PUT",
+      body: JSON.stringify({ enabled }),
     }),
   deleteCertificate: (id: string) => request<void>(`/onboarding/certificates/${id}`, { method: "DELETE" }),
 

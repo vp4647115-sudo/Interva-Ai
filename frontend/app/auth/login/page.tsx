@@ -13,8 +13,8 @@ import { FirebaseError } from "firebase/app";
 import { AuthCard } from "@/components/ui/AuthCard";
 import { AuthTrustPanel } from "@/components/auth/AuthTrustPanel";
 import { PillButton } from "@/components/ui/PillButton";
+import { getAuthenticatedLandingPath } from "@/lib/auth-routing";
 import {
-  getCurrentFirebaseUser,
   loginWithEmail,
   loginWithGoogle,
   prepareFirebaseAuth,
@@ -72,8 +72,10 @@ export default function LoginPage() {
         await prepareFirebaseAuth();
         if (active) setAuthReady(true);
 
-        // Do not leave an already-restored Firebase session on the login page.
-        if ((await getCurrentFirebaseUser()) && active) router.replace("/dashboard");
+        if (active) {
+          const user = await getAuthenticatedLandingPath();
+          if (user !== "/auth/login") router.replace(user);
+        }
       } catch (err) {
         if (!active) return;
         setServerError(friendlyError(err));
@@ -94,7 +96,7 @@ export default function LoginPage() {
     try {
       await loginWithEmail(data.email, data.password);
       queueLoginNotification();
-      router.replace("/dashboard");
+      router.replace(await getAuthenticatedLandingPath());
     } catch (err) {
       setServerError(friendlyError(err));
     } finally {
@@ -109,7 +111,7 @@ export default function LoginPage() {
       const credential = await loginWithGoogle();
       if (!credential.user) throw new Error("Google did not return a signed-in user.");
       queueLoginNotification();
-      router.replace("/dashboard");
+      router.replace(await getAuthenticatedLandingPath());
     } catch (err) {
       setServerError(friendlyError(err));
       setBusy(false);

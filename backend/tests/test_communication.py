@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_candidate
 
 
 @pytest.fixture()
@@ -30,6 +30,7 @@ def test_list_skills_authenticated(client: TestClient) -> None:
 
     fastapi_app = app.app if hasattr(app, "app") else app
     fastapi_app.dependency_overrides[get_current_user] = mock_user
+    fastapi_app.dependency_overrides[require_candidate] = mock_user
     try:
         res = client.get("/api/communication/skills")
         assert res.status_code == 200
@@ -41,4 +42,3 @@ def test_list_skills_authenticated(client: TestClient) -> None:
         assert "clarity" in skill_ids or "conciseness" in skill_ids
     finally:
         fastapi_app.dependency_overrides.clear()
-

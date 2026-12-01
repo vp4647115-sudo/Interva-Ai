@@ -34,6 +34,12 @@ export const metadata: Metadata = {
       "Role-specific AI mock interviews with structured feedback, scores, and a personalized practice plan.",
     images: ["/opengraph-image"],
   },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION
+      ? { "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION }
+      : undefined,
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

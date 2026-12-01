@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 
-from pydantic import AliasChoices, BaseModel, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class OnboardingContactIn(BaseModel):
@@ -131,6 +131,9 @@ class CertificateIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     cert_id: str | None = Field(default=None, max_length=100)
     link: str | None = Field(default=None, max_length=500)
+    issuer: str | None = Field(default=None, max_length=200)
+    issue_date: date | None = None
+    expiration_date: date | None = None
 
     @field_validator("name")
     @classmethod
@@ -140,16 +143,58 @@ class CertificateIn(BaseModel):
             raise ValueError("name must not be blank")
         return cleaned
 
-    @field_validator("cert_id", "link")
+    @field_validator("cert_id", "link", "issuer")
     @classmethod
     def _clean_optional_text(cls, value: str | None) -> str | None:
         cleaned = value.strip() if value is not None else None
         return cleaned or None
 
+    @model_validator(mode="after")
+    def _validate_dates(self) -> "CertificateIn":
+        if self.issue_date and self.expiration_date and self.expiration_date < self.issue_date:
+            raise ValueError("Expiration date cannot be earlier than the issue date.")
+        return self
+
 
 class CertificateOut(CertificateIn):
     id: str
     storage_key: str | None = None
+    certificate_type: str = "unknown"
+    verification_status: str = "unverified"
+    preview_metadata: dict[str, str | None] | None = None
+    last_checked_at: datetime | None = None
+    share_token: str | None = None
+
+
+class CertificatePreviewIn(BaseModel):
+    url: str = Field(min_length=1, max_length=500)
+
+
+class CertificatePreviewOut(BaseModel):
+    source_url: str
+    certificate_type: str
+    provider: str | None = None
+    preview_mode: str
+    preview_url: str | None = None
+    verification_status: str = "unverified"
+    notice: str
+
+
+class CertificateShareIn(BaseModel):
+    enabled: bool
+
+
+class PublicCertificateOut(BaseModel):
+    name: str
+    issuer: str | None = None
+    cert_id: str | None = None
+    link: str
+    issue_date: date | None = None
+    expiration_date: date | None = None
+    certificate_type: str
+    verification_status: str
+    preview_metadata: dict[str, str | None] | None = None
+    last_checked_at: datetime | None = None
 
 
 class PreferencesIn(BaseModel):

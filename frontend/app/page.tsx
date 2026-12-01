@@ -1,7 +1,12 @@
 import { TopNav } from "@/components/marketing/TopNav";
 import { Hero } from "@/components/marketing/Hero";
 import { ValueSection } from "@/components/marketing/ValueSection";
-import { FeatureGrid, ResumeExamples, Testimonials } from "@/components/marketing/FeatureGrid";
+import {
+  FeatureGrid,
+  HiringFeatureCards,
+  ResumeExamples,
+  Testimonials,
+} from "@/components/marketing/FeatureGrid";
 import { CTABanner } from "@/components/marketing/CTABanner";
 import { FAQItem } from "@/components/ui/FAQItem";
 import { Footer } from "@/components/marketing/Footer";
@@ -76,6 +81,7 @@ export default function LandingPage() {
         <Hero />
         <ValueSection />
         <FeatureGrid />
+        <HiringFeatureCards />
         <ResumeExamples />
         <Testimonials />
         <section id="faq" className="mx-auto max-w-3xl px-6 pb-24">

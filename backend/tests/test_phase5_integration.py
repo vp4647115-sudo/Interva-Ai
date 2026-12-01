@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.db.session import Base, engine
 from app.main import app
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_candidate
 
 
 async def _init_tables():
@@ -37,6 +37,7 @@ def test_full_interview_pipeline_e2e(client: TestClient) -> None:
 
     fastapi_app = app.app if hasattr(app, "app") else app
     fastapi_app.dependency_overrides[get_current_user] = lambda: user
+    fastapi_app.dependency_overrides[require_candidate] = lambda: user
     try:
         # Step 1: Start Interview Session
         start_res = client.post(
@@ -94,6 +95,7 @@ def test_tenant_data_boundary_security(client: TestClient) -> None:
 
     # Step 1: User A creates a session
     fastapi_app.dependency_overrides[get_current_user] = lambda: user_a
+    fastapi_app.dependency_overrides[require_candidate] = lambda: user_a
     try:
         start_res = client.post(
             "/api/interview-engine/start",
@@ -106,6 +108,7 @@ def test_tenant_data_boundary_security(client: TestClient) -> None:
 
     # Step 2: User B tries to access User A's session -> Must return 403 Forbidden or 404 Not Found
     fastapi_app.dependency_overrides[get_current_user] = lambda: user_b
+    fastapi_app.dependency_overrides[require_candidate] = lambda: user_b
     try:
         get_res = client.get(f"/api/interview-engine/{session_id}")
         assert get_res.status_code in (403, 404)

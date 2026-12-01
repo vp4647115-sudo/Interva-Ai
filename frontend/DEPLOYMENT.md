@@ -10,6 +10,20 @@
 
 Gemini credentials and other server secrets belong on the backend only.
 
+## Search engine verification and indexing
+
+Set `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` to the HTML meta tag value supplied by Google Search Console. Set `NEXT_PUBLIC_BING_SITE_VERIFICATION` to the `msvalidate.01` value supplied by Bing Webmaster Tools. Redeploy after setting either value; do not add invented tokens.
+
+After DNS and HTTPS are verified:
+
+1. In Google Search Console, add the `https://intervai.vpnpro.in/` property, complete verification, submit `https://intervai.vpnpro.in/sitemap.xml`, and use URL Inspection to request indexing for the homepage and major public pages.
+2. In Bing Webmaster Tools, add the same property, complete verification, and submit the sitemap URL. Google and Bing crawling is separate, and submission is not a guarantee of indexing or AI citations.
+3. Keep `/auth/*`, dashboards, onboarding, profiles, resumes, jobs, and other user-specific routes disallowed and noindexed. Public canonical routes remain indexable.
+4. Configure GA4 only with a real `NEXT_PUBLIC_GA_MEASUREMENT_ID` from the website owner. Analytics starts only after analytics consent.
+5. If the business is confirmed as a real local business, provide verified name, address, phone, and hours before adding LocalBusiness structured data or creating a Google Business Profile. No local business details are assumed here.
+
+Crawler policy is inherited from `robots.txt`: public routes allow crawling; private routes are disallowed. The file does not block specific AI search crawlers independently. Googlebot, Bingbot, OAI-SearchBot, GPTBot, and ClaudeBot should be reviewed only against the owner's documented AI visibility policy. Allowing or blocking them does not guarantee rankings or citations.
+
 ## Backend and Firebase
 
 - Set the backend's `FRONTEND_ORIGIN` to the deployed frontend origin `https://intervai.vpnpro.in`. The current FastAPI CORS configuration permits this one configured origin plus localhost; Vercel preview domains will not be able to call the API unless the backend CORS policy is extended to allow them.

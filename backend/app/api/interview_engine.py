@@ -18,13 +18,17 @@ from ..ai.evaluator import (
 from ..ai.question_generator import generate_next_question
 from ..core.authorization import verify_object_ownership
 from ..core.code_executor import execute_code_snippet
-from ..core.dependencies import CurrentUser, get_current_user
+from ..core.dependencies import CurrentUser, require_candidate
 from ..db.session import get_db
 from ..models.interview import InterviewReport, InterviewTurn
 from ..models.phase3 import InterviewSession
 from ..models.profile import CandidateProfile
 
-router = APIRouter(prefix="/api/interview-engine", tags=["interview-engine"])
+router = APIRouter(
+    prefix="/api/interview-engine",
+    tags=["interview-engine"],
+    dependencies=[Depends(require_candidate)],
+)
 
 
 class StartSessionRequest(BaseModel):
@@ -390,5 +394,3 @@ async def run_candidate_code(
         "testResults": result["testResults"],
         "error": result["error"],
     }
-
-

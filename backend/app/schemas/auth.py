@@ -4,6 +4,8 @@ Note: registration/login/reset requests moved client-side with Firebase Auth;
 the backend only accepts verified Firebase ID tokens (bearer header)."""
 from __future__ import annotations
 
+from typing import Literal
+
 # pyrefly: ignore [missing-import]
 from pydantic import BaseModel, EmailStr
 
@@ -17,6 +19,8 @@ class UserOut(BaseModel):
     # route to /onboarding or /dashboard after login. Never client-writable.
     onboarding_completed: bool = False
     welcome_email_sent: bool = False
+    account_role: Literal["candidate", "recruiter", "admin"] | None = None
+    profile_completion_status: Literal["not_started", "in_progress", "complete"] = "not_started"
 
 
 class MessageResponse(BaseModel):
@@ -48,4 +52,3 @@ class ProfileOut(BaseModel):
     upcoming_interviews_count: int = 0
     mock_interviews_count: int = 0
     onboarding_completed: bool = False
-

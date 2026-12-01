@@ -150,7 +150,7 @@ const groups: NavGroup[] = [
   },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ role = "candidate" }: { role?: "candidate" | "recruiter" }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -193,7 +193,7 @@ export default function Sidebar() {
     });
   };
 
-  const routes: Record<string, string> = {
+  const candidateRoutes: Record<string, string> = {
     Dashboard: "/dashboard",
     "Job Search": "/jobs",
     "Saved Jobs": "/saved-jobs",
@@ -209,9 +209,64 @@ export default function Sidebar() {
     "My Profile": "/profile",
   };
 
+  const recruiterGroups: NavGroup[] = [
+    {
+      title: "Recruiting",
+      items: [
+        {
+          label: "Dashboard",
+          active: true,
+          icon: icon(
+            <>
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <path d="M3 9h18M8 4v5" />
+            </>
+          ),
+        },
+        {
+          label: "Jobs",
+          icon: icon(
+            <>
+              <rect x="3" y="7" width="18" height="14" rx="2" />
+              <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2" />
+            </>
+          ),
+        },
+        {
+          label: "Company Profile",
+          icon: icon(
+            <>
+              <path d="M4 21V5l8-3 8 3v16M2 21h20M9 9h.01M15 9h.01M9 13h.01M15 13h.01M10 21v-4h4v4" />
+            </>
+          ),
+        },
+        {
+          label: "Verification",
+          icon: icon(
+            <>
+              <path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3z" />
+              <path d="m9 12 2 2 4-4" />
+            </>
+          ),
+        },
+      ],
+    },
+  ];
+  const routes: Record<string, string> =
+    role === "recruiter"
+      ? {
+          Dashboard: "/recruiter/dashboard",
+          Jobs: "/recruiter/jobs",
+          "Company Profile": "/recruiter/dashboard#company-profile",
+          Verification: "/recruiter/dashboard#company-verification",
+          "My Profile": "/recruiter/dashboard#recruiter-profile",
+        }
+      : candidateRoutes;
+  const visibleGroups = role === "recruiter" ? recruiterGroups : groups;
+
   const navGroups = (isCollapsed: boolean, onNavigate?: () => void) => (
     <nav className="flex-1 overflow-y-auto px-3" aria-label="App navigation">
-      {groups.map((group) => (
+      {visibleGroups.map((group) => (
         <div key={group.title} className="mb-5">
           {!isCollapsed && (
             <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-widest text-ink-muted">
@@ -284,7 +339,7 @@ export default function Sidebar() {
       {/* User footer */}
       <div className="border-t border-border p-3">
         <Link
-          href="/profile"
+          href={routes["My Profile"]}
           className={`flex w-full items-center gap-3 rounded-xl px-2 py-2 hover:bg-surface-alt transition-colors ${
             collapsed ? "justify-center" : ""
           }`}
@@ -305,7 +360,7 @@ export default function Sidebar() {
           {!collapsed && (
             <>
               <span className="flex-1 truncate text-left text-sm font-bold text-ink-primary">
-                My Profile
+                {role === "recruiter" ? "Recruiter Profile" : "My Profile"}
               </span>
               <span className="rounded-pill bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold text-primary">
                 View
@@ -345,7 +400,10 @@ export default function Sidebar() {
       </div>
     </aside>
     <div className="sticky top-0 z-40 flex min-h-14 items-center justify-between border-b border-border bg-surface px-4 py-2 md:hidden">
-      <Link className="text-xl font-extrabold tracking-tight text-primary" href="/dashboard">
+      <Link
+        className="text-xl font-extrabold tracking-tight text-primary"
+        href={role === "recruiter" ? "/recruiter/dashboard" : "/dashboard"}
+      >
         Interv<span className="text-pink-accent">Ai</span>
       </Link>
       <button
@@ -391,10 +449,10 @@ export default function Sidebar() {
             <div className="border-t border-border p-3">
               <Link
                 className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-ink-secondary hover:bg-surface-alt"
-                href="/profile"
+                href={routes["My Profile"]}
                 onClick={() => setMobileOpen(false)}
               >
-                My Profile
+                {role === "recruiter" ? "Recruiter Profile" : "My Profile"}
               </Link>
               {logoutError && <p role="alert" className="px-3 pt-2 text-xs text-error">{logoutError}</p>}
               <button

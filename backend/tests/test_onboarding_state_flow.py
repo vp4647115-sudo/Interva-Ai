@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.core import security
 from app.db.session import get_db
 from app.main import app
+from app.models.account import AccountRole
 from app.models.onboarding import OnboardingState
 
 
@@ -25,6 +26,10 @@ def authenticated_client(
     async def create_schema() -> None:
         async with engine.begin() as connection:
             await connection.run_sync(OnboardingState.__table__.create)
+            await connection.run_sync(AccountRole.__table__.create)
+        async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+            session.add(AccountRole(user_id="firebase-user-123", account_role="candidate"))
+            await session.commit()
         await engine.dispose()
 
     asyncio.run(create_schema())

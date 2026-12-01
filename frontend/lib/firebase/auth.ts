@@ -4,6 +4,8 @@ import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
+  PhoneAuthProvider,
+  RecaptchaVerifier,
   browserSessionPersistence,
   createUserWithEmailAndPassword,
   deleteUser,
@@ -18,6 +20,7 @@ import {
   signInWithPopup,
   signOut,
   updateProfile,
+  updatePhoneNumber,
   type Auth,
   type User,
 } from "firebase/auth";
@@ -37,6 +40,7 @@ let _app: FirebaseApp | null = null;
 let _auth: Auth | null = null;
 let _persistenceReady: Promise<void> = Promise.resolve();
 let _persistenceError: unknown = null;
+let _phoneRecaptchaVerifier: RecaptchaVerifier | null = null;
 
 function getFirebaseApp(): FirebaseApp {
   if (_app) return _app;
@@ -139,6 +143,44 @@ export async function deleteCurrentUser() {
   const user = (await getReadyFirebaseAuth()).currentUser;
   if (!user) throw new Error("You are signed out. Please sign in again.");
   await deleteUser(user);
+}
+
+export async function sendPhoneVerificationCode(
+  phoneNumber: string,
+  recaptchaContainerId: string,
+): Promise<string> {
+  const auth = await getReadyFirebaseAuth();
+  if (!auth.currentUser) throw new Error("Sign in before verifying a mobile number.");
+  _phoneRecaptchaVerifier?.clear();
+  _phoneRecaptchaVerifier = new RecaptchaVerifier(auth, recaptchaContainerId, {
+    size: "invisible",
+  });
+  try {
+    return await new PhoneAuthProvider(auth).verifyPhoneNumber(
+      phoneNumber,
+      _phoneRecaptchaVerifier,
+    );
+  } catch (error) {
+    _phoneRecaptchaVerifier.clear();
+    _phoneRecaptchaVerifier = null;
+    throw error;
+  }
+}
+
+export async function verifyPhoneNumberCode(
+  verificationId: string,
+  verificationCode: string,
+): Promise<string> {
+  const auth = await getReadyFirebaseAuth();
+  const user = auth.currentUser;
+  if (!user) throw new Error("Your session expired. Sign in again.");
+  const credential = PhoneAuthProvider.credential(verificationId, verificationCode);
+  await updatePhoneNumber(user, credential);
+  _phoneRecaptchaVerifier?.clear();
+  _phoneRecaptchaVerifier = null;
+  await user.getIdToken(true);
+  if (!user.phoneNumber) throw new Error("Firebase did not confirm the mobile number.");
+  return user.phoneNumber;
 }
 
 export async function getIdToken(): Promise<string | null> {

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.code_executor import execute_code_snippet
 from app.db.session import Base, engine
 from app.main import app
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_candidate
 
 
 async def _init_tables():
@@ -63,6 +63,7 @@ def test_authenticated_code_run_endpoint(client: TestClient) -> None:
 
     fastapi_app = app.app if hasattr(app, "app") else app
     fastapi_app.dependency_overrides[get_current_user] = mock_user
+    fastapi_app.dependency_overrides[require_candidate] = mock_user
     try:
         code_str = "def solution(a, b):\n    return a + b\n"
         res = client.post(

@@ -15,6 +15,7 @@ Endpoints (all under /api/onboarding):
 from __future__ import annotations
 
 import logging
+import secrets
 from typing import Any
 from datetime import datetime, timezone
 
@@ -24,15 +25,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.authorization import verify_object_ownership
-from ..core.dependencies import CurrentUser
+from ..core.dependencies import CurrentUser, require_candidate, set_database_user_context
 from ..core.email_service import dispatch_welcome_email
 from ..core.storage import StorageError, upload_user_file, validate_file
 from ..db.session import SessionLocal, get_db
+from ..models.account import AccountRole
 from ..models.onboarding import (
     CareerPreference,
     Certificate,
     Education,
     Experience,
+    Language,
     OnboardingState,
     Skill,
 )
@@ -40,6 +43,9 @@ from ..models.profile import CandidateProfile
 from ..schemas.onboarding import (
     CertificateIn,
     CertificateOut,
+    CertificatePreviewIn,
+    CertificatePreviewOut,
+    CertificateShareIn,
     CompletionOut,
     DashboardOut,
     EducationIn,
@@ -55,10 +61,15 @@ from ..schemas.onboarding import (
     WizardStateIn,
     WizardStateOut,
 )
+from ..services.certificate_preview import InvalidCertificateURL, detect_certificate_url
 
 logger = logging.getLogger("interviai.onboarding")
 
-router = APIRouter(prefix="/api/onboarding", tags=["onboarding"])
+router = APIRouter(
+    prefix="/api/onboarding",
+    tags=["onboarding"],
+    dependencies=[Depends(require_candidate)],
+)
 
 # Weighted completion: not all fields mandatory (phase.md Phase 2).
 WEIGHTS = {"profile": 20, "education": 15, "experience": 25, "skills": 20, "preferences": 20}
@@ -222,6 +233,7 @@ async def get_onboarding_details(db: AsyncSession, user_id: str) -> dict[str, An
 
 @router.post("/finish", response_model=WizardStateOut)
 async def finish(user: CurrentUser, db: AsyncSession = Depends(get_db)) -> WizardStateOut:
+    await set_database_user_context(db, user["id"])
     state = await _get_state(db, user["id"])
     state.finished = True
     if "preferences" not in _split(state.completed_steps):
@@ -234,6 +246,17 @@ async def finish(user: CurrentUser, db: AsyncSession = Depends(get_db)) -> Wizar
         profile.onboarding_data = {"email": user["email"], "address": None, "certificateNumber": None}
         profile.onboarding_completed = True
         profile.onboarding_completed_at = datetime.now(timezone.utc)
+        await db.commit()
+    await set_database_user_context(db, user["id"])
+    account_role = await db.scalar(
+        select(AccountRole).where(AccountRole.user_id == user["id"])
+    )
+    if account_role and account_role.account_role == "candidate":
+        account_role.onboarding_completed = True
+        account_role.onboarding_completed_at = (
+            account_role.onboarding_completed_at or datetime.now(timezone.utc)
+        )
+        account_role.profile_completion_status = "complete"
         await db.commit()
     if profile and not profile.welcome_email_sent and not profile.welcome_email_claimed:
         claim = await db.execute(
@@ -431,33 +454,153 @@ async def list_certificates(user: CurrentUser, db: AsyncSession = Depends(get_db
             .order_by(Certificate.created_at)
         )
     ).all()
-    return [
-        CertificateOut(
-            id=str(row.id),
-            name=row.name,
-            cert_id=row.cert_id,
-            link=row.link,
-            storage_key=row.storage_key,
-        )
-        for row in rows
-    ]
+    return [_certificate_out(row) for row in rows]
+
+
+def _certificate_out(row: Certificate) -> CertificateOut:
+    return CertificateOut(
+        id=str(row.id),
+        name=row.name,
+        cert_id=row.cert_id,
+        link=row.link,
+        issuer=row.issuer,
+        issue_date=row.issue_date,
+        expiration_date=row.expiration_date,
+        storage_key=row.storage_key,
+        certificate_type=row.certificate_type,
+        verification_status=row.verification_status,
+        preview_metadata=row.preview_metadata,
+        last_checked_at=row.last_checked_at,
+        share_token=row.share_token,
+    )
+
+
+@router.post("/certificates/preview", response_model=CertificatePreviewOut)
+async def preview_certificate_url(payload: CertificatePreviewIn) -> CertificatePreviewOut:
+    try:
+        preview = detect_certificate_url(payload.url)
+    except InvalidCertificateURL as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+    return CertificatePreviewOut(
+        **preview,
+        verification_status="unverified",
+        notice=(
+            "This is a URL-based preview only. IntervAi does not fetch the source or verify "
+            "the credential with its issuer."
+        ),
+    )
 
 
 @router.post("/certificates", response_model=CertificateOut, status_code=201)
 async def add_certificate(
     payload: CertificateIn, user: CurrentUser, db: AsyncSession = Depends(get_db)
 ):
-    row = Certificate(user_id=user["id"], **payload.model_dump())
+    detection: dict[str, str | None] | None = None
+    preview_metadata: dict[str, str | None] | None = None
+    certificate_type = "unknown"
+    if payload.link:
+        try:
+            detection = detect_certificate_url(payload.link)
+        except InvalidCertificateURL as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        certificate_type = str(detection["certificate_type"])
+        preview_metadata = {
+            "provider": detection["provider"],
+            "preview_mode": detection["preview_mode"],
+            "preview_url": detection["preview_url"],
+        }
+
+    values = payload.model_dump()
+    if detection:
+        values["link"] = detection["source_url"]
+    row = Certificate(
+        user_id=user["id"],
+        **values,
+        certificate_type=certificate_type,
+        verification_status="unverified",
+        preview_metadata=preview_metadata,
+    )
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    return CertificateOut(
-        id=str(row.id),
-        name=row.name,
-        cert_id=row.cert_id,
-        link=row.link,
-        storage_key=row.storage_key,
+    return _certificate_out(row)
+
+
+@router.put("/certificates/{row_id}", response_model=CertificateOut)
+async def update_certificate(
+    row_id: str,
+    payload: CertificateIn,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> CertificateOut:
+    row = await verify_object_ownership(db, Certificate, row_id, user["id"])
+    detection: dict[str, str | None] | None = None
+    if payload.link:
+        try:
+            detection = detect_certificate_url(payload.link)
+        except InvalidCertificateURL as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+    previous_link = row.link
+    values = payload.model_dump()
+    if detection:
+        values["link"] = detection["source_url"]
+    for field, value in values.items():
+        setattr(row, field, value)
+    if row.link != previous_link:
+        row.share_token = None
+    row.certificate_type = str(detection["certificate_type"]) if detection else "unknown"
+    row.verification_status = "unverified"
+    row.preview_metadata = (
+        {
+            "provider": detection["provider"],
+            "preview_mode": detection["preview_mode"],
+            "preview_url": detection["preview_url"],
+        }
+        if detection
+        else None
     )
+    row.last_checked_at = None
+
+    await db.commit()
+    await db.refresh(row)
+    return _certificate_out(row)
+
+
+@router.put("/certificates/{row_id}/share", response_model=CertificateOut)
+async def set_certificate_sharing(
+    row_id: str,
+    payload: CertificateShareIn,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> CertificateOut:
+    row = await verify_object_ownership(db, Certificate, row_id, user["id"])
+    if payload.enabled:
+        if not row.link:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Add a public certificate URL before enabling sharing.",
+            )
+        try:
+            detection = detect_certificate_url(row.link)
+        except InvalidCertificateURL as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        row.link = str(detection["source_url"])
+        row.certificate_type = str(detection["certificate_type"])
+        row.preview_metadata = {
+            "provider": detection["provider"],
+            "preview_mode": detection["preview_mode"],
+            "preview_url": detection["preview_url"],
+        }
+        if not row.share_token:
+            row.share_token = secrets.token_urlsafe(32)
+    else:
+        row.share_token = None
+
+    await db.commit()
+    await db.refresh(row)
+    return _certificate_out(row)
 
 
 @router.delete("/certificates/{row_id}", status_code=204)

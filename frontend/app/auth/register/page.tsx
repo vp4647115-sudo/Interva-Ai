@@ -11,8 +11,8 @@ import { useRouter } from "next/navigation";
 import { AuthCard } from "@/components/ui/AuthCard";
 import { AuthTrustPanel } from "@/components/auth/AuthTrustPanel";
 import { PillButton } from "@/components/ui/PillButton";
+import { getAuthenticatedLandingPath } from "@/lib/auth-routing";
 import {
-  getCurrentFirebaseUser,
   registerWithEmail,
   loginWithGoogle,
   prepareFirebaseAuth,
@@ -23,9 +23,7 @@ const schema = z.object({
   fullName: z.string().min(1, "Name is required"),
   email: z.string().email("Enter a valid email"),
   password: z.string().min(8, "Use at least 8 characters"),
-  consentTerms: z.literal(true, {
-    errorMap: () => ({ message: "You must accept the Terms and Privacy Policy" }),
-  }),
+  consentTerms: z.literal(true, "You must accept the Terms and Privacy Policy"),
   consentAnalytics: z.boolean().optional(),
 });
 type FormData = z.infer<typeof schema>;
@@ -88,7 +86,10 @@ export default function RegisterPage() {
         await prepareFirebaseAuth();
         if (active) setAuthReady(true);
 
-        if ((await getCurrentFirebaseUser()) && active) router.replace("/dashboard");
+        if (active) {
+          const user = await getAuthenticatedLandingPath();
+          if (user !== "/auth/login") router.replace(user);
+        }
       } catch (err) {
         if (!active) return;
         setServerError(friendlyError(err));
@@ -124,7 +125,7 @@ export default function RegisterPage() {
       const credential = await loginWithGoogle();
       if (!credential.user) throw new Error("Google did not return a signed-in user.");
       queueLoginNotification();
-      router.replace("/dashboard");
+      router.replace(await getAuthenticatedLandingPath());
     } catch (err) {
       setServerError(friendlyError(err));
       setBusy(false);

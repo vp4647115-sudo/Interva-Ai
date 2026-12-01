@@ -423,7 +423,7 @@ export default function DocumentationPage() {
               <p><strong>Version:</strong> 1.0</p>
               <p><strong>Last updated:</strong> 6 October 2026</p>
               <p><strong>Product:</strong> Interview AI</p>
-              <p><strong>Website:</strong> <a className="text-primary underline" href="https://www.intervai.vpnpro.in/">intervai.vpnpro.in</a></p>
+              <p><strong>Website:</strong> <a className="text-primary underline" href="https://intervai.vpnpro.in/">intervai.vpnpro.in</a></p>
             </div>
           </header>
 
@@ -456,7 +456,7 @@ export default function DocumentationPage() {
 
           <footer id="contact-and-copyright" className="mt-8 rounded-2xl bg-primary-soft p-6 sm:p-8">
             <h2 className="text-2xl font-bold text-ink-primary">Interview AI</h2>
-            <p className="mt-3 text-ink-secondary">Website: <a className="text-primary underline" href="https://www.intervai.vpnpro.in/">https://www.intervai.vpnpro.in/</a></p>
+            <p className="mt-3 text-ink-secondary">Website: <a className="text-primary underline" href="https://intervai.vpnpro.in/">https://intervai.vpnpro.in/</a></p>
             <p className="mt-2 text-ink-secondary">Support: <a className="text-primary underline" href="mailto:vp4647115@gmail.com">vp4647115@gmail.com</a></p>
             <p className="mt-5 border-t border-border pt-4 text-sm text-ink-secondary">© 2026 Interview AI. All rights reserved.</p>
           </footer>

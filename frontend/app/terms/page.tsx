@@ -212,7 +212,7 @@ export default function TermsPage() {
                   For legal, privacy, grievance, or support questions, contact <a href="mailto:vp4647115@gmail.com" className="text-primary underline">vp4647115@gmail.com</a>.
                 </p>
                 <p className="mt-2 leading-7 text-ink-secondary">
-                  Website: <a href="https://www.intervai.vpnpro.in" className="text-primary underline">www.intervai.vpnpro.in</a>
+                  Website: <a href="https://intervai.vpnpro.in" className="text-primary underline">intervai.vpnpro.in</a>
                 </p>
               </section>
             </div>

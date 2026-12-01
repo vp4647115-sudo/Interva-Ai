@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.dependencies import CurrentUser
+from ..core.dependencies import CurrentUser, require_candidate
 from ..db.session import get_db
 from ..models.phase3 import InterviewSession, Resume
 from ..schemas.phase3 import (
@@ -26,7 +26,11 @@ from ..schemas.phase3 import (
 
 from ..core.authorization import verify_object_ownership
 
-router = APIRouter(prefix="/api", tags=["crud"])
+router = APIRouter(
+    prefix="/api",
+    tags=["crud"],
+    dependencies=[Depends(require_candidate)],
+)
 
 
 async def _get_owned(db: AsyncSession, model, row_id: str, user_id: str):

@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 
-from ..core.dependencies import CurrentUser
+from ..core.dependencies import CurrentUser, require_candidate
 from ..services import job_cache
 from ..services.job_normalizer import normalize_jobs
 from ..services.theirstack_client import (
@@ -16,7 +16,11 @@ from ..services.theirstack_client import (
     fetch_theirstack_jobs,
 )
 
-router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+router = APIRouter(
+    prefix="/api/jobs",
+    tags=["jobs"],
+    dependencies=[Depends(require_candidate)],
+)
 
 # Simple per-user sliding-window rate limit (rule.md: protect external APIs).
 _RATE_LIMIT = 30

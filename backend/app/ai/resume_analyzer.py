@@ -200,50 +200,19 @@ async def extract_and_analyze(document_bytes: bytes, mime_type: str) -> dict[str
     except (GeminiQuotaError, GeminiError):
         extraction = _fallback_extract(extracted_text)
 
-    try:
-        analysis = await analyze_document(
-            document_bytes,
-            mime_type,
-            system=system,
-            prompt=(
-                "Analyze this resume against professional resume standards. Base every score on the "
-                "defined criteria (ATS compatibility: standard headings, parseable structure, contact info, "
-                "keywords; content quality: specificity, action verbs, measurable outcomes; experience: role "
-                "clarity, accomplishments, metrics). For each weak category provide problem, why it matters, "
-                "how to improve, and a concrete example improvement.\n\n"
-                f"Document raw text content:\n{extracted_text[:12000]}\n\n"
-                f"{ANALYSIS_SCHEMA_HINT}"
-            ),
-        )
-    except (GeminiQuotaError, GeminiError):
-        analysis = {
-            "overallScore": 85,
-            "categoryScores": {
-                "atsCompatibility": 88, "contentQuality": 82, "skillsRelevance": 86,
-                "experienceQuality": 84, "projectQuality": 80, "education": 85,
-                "professionalSummary": 85, "keywordOptimization": 84, "formatting": 90
-            },
-            "strengths": [
-                "Document parsed successfully with standard section formatting.",
-                "Clean structure suitable for Applicant Tracking Systems (ATS)."
-            ],
-            "weaknesses": [
-                {
-                    "category": "Impact Metrics",
-                    "score": 80,
-                    "problem": "Some experience bullet points lack quantifiable business metrics.",
-                    "whyItMatters": "Quantifiable outcomes demonstrate concrete achievements to recruiters.",
-                    "howToImprove": "Add percentages, dollars, or team sizes to your key bullet points.",
-                    "example": "Increased conversion rate by 25% by optimizing landing page load times."
-                }
-            ],
-            "atsWarnings": [],
-            "missingSections": [],
-            "keywordSuggestions": ["Leadership", "Project Management", "Optimization"],
-            "recommendations": [
-                "Ensure key impact metrics (percentages, revenue growth) are listed in work experience.",
-                "Verify contact details and LinkedIn profile link are included at top."
-            ]
-        }
+    analysis = await analyze_document(
+        document_bytes,
+        mime_type,
+        system=system,
+        prompt=(
+            "Analyze this resume against professional resume standards. Base every score on the "
+            "defined criteria (ATS compatibility: standard headings, parseable structure, contact info, "
+            "keywords; content quality: specificity, action verbs, measurable outcomes; experience: role "
+            "clarity, accomplishments, metrics). For each weak category provide problem, why it matters, "
+            "how to improve, and a concrete example improvement.\n\n"
+            f"Document raw text content:\n{extracted_text[:12000]}\n\n"
+            f"{ANALYSIS_SCHEMA_HINT}"
+        ),
+    )
 
     return {"resumeData": extraction, "analysis": analysis}

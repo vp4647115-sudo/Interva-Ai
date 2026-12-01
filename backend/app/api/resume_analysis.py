@@ -3,16 +3,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
 from ..ai import resume_analyzer
 from ..ai.gemini_client import GeminiError, GeminiQuotaError, generate_structured
 from ..ai.resume_orchestrator import _load_system_rules
 from ..core.config import get_settings
-from ..core.dependencies import CurrentUser, OptionalUser
+from ..core.dependencies import CurrentUser, require_candidate
 
-router = APIRouter(prefix="/api/resume", tags=["resume-ai"])
+router = APIRouter(
+    prefix="/api/resume",
+    tags=["resume-ai"],
+    dependencies=[Depends(require_candidate)],
+)
 
 
 def _require_gemini() -> None:
@@ -24,7 +28,7 @@ def _require_gemini() -> None:
 
 
 @router.post("/analyze")
-async def analyze_resume(file: UploadFile = File(...), user: OptionalUser = None) -> dict[str, Any]:
+async def analyze_resume(user: CurrentUser, file: UploadFile = File(...)) -> dict[str, Any]:
     """Extract and analyze an uploaded resume with Gemini."""
     _require_gemini()
     contents = await file.read()
@@ -52,7 +56,7 @@ class ImproveRequest(BaseModel):
 
 
 @router.post("/improve")
-async def improve_section(payload: ImproveRequest, user: OptionalUser = None) -> dict[str, Any]:
+async def improve_section(payload: ImproveRequest, user: CurrentUser) -> dict[str, Any]:
     """Improve one resume section with Gemini while preserving factual content."""
     _require_gemini()
     try:
@@ -63,7 +67,15 @@ async def improve_section(payload: ImproveRequest, user: OptionalUser = None) ->
             + 'Return JSON: {"improvedContent": "", "changes": [], "warnings": []}'
         )
         data = await generate_structured(prompt, system=_load_system_rules())
-    except (GeminiQuotaError, GeminiError):
-        data = {"improvedContent": payload.content.strip() + " (Optimized for ATS clarity)", "changes": ["Enhanced phrasing"], "warnings": []}
+    except GeminiQuotaError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "AI quota is temporarily exhausted. Check the Gemini plan or try again later.",
+        ) from exc
+    except GeminiError as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            "AI improvement is temporarily unavailable. Please try again.",
+        ) from exc
 
     return {"success": True, "improvedContent": data.get("improvedContent", ""), "changes": data.get("changes", []), "warnings": data.get("warnings", [])}

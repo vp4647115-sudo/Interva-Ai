@@ -16,11 +16,12 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.dependencies import CurrentUser
+from ..core.dependencies import CandidateUser, CurrentUser, set_database_user_context
 from ..core.email_service import dispatch_login_notification_email, dispatch_welcome_email
 from ..core.storage import StorageError, delete_user_file
 from ..db.session import get_db
 from ..models.communication import CommunicationSession
+from ..models.account import AccountRole, Organization, OrganizationMember, RecruiterProfile
 from ..models.interview import InterviewReport, InterviewTurn
 from ..models.onboarding import (
     CareerPreference,
@@ -74,26 +75,56 @@ async def sync_session(user: CurrentUser, db: AsyncSession = Depends(get_db)) ->
     Automatically dispatches the HTML welcome email containing user onboarding details
     from the admin email after onboarding is completed."""
     await _ensure_profile_row(db, user["claims"])
+    await set_database_user_context(db, user["id"])
     profile = await db.scalar(
         select(CandidateProfile).where(CandidateProfile.supabase_user_id == user["id"])
+    )
+    account_role = await db.scalar(
+        select(AccountRole).where(AccountRole.user_id == user["id"])
     )
 
     # Keep CandidateProfile.onboarding_completed and OnboardingState.finished in sync
     state = await db.scalar(
         select(OnboardingState).where(OnboardingState.user_id == user["id"])
     )
-    is_completed = bool(
-        (profile and profile.onboarding_completed) or (state and state.finished)
+    is_completed = (
+        bool(account_role.onboarding_completed)
+        if account_role
+        else bool((profile and profile.onboarding_completed) or (state and state.finished))
     )
-    if profile and profile.onboarding_completed != is_completed:
+    if account_role and account_role.account_role == "candidate":
+        if account_role.onboarding_completed != is_completed:
+            account_role.onboarding_completed = is_completed
+            account_role.profile_completion_status = (
+                "complete" if is_completed else "in_progress"
+            )
+            account_role.onboarding_completed_at = (
+                account_role.onboarding_completed_at
+                or (profile.onboarding_completed_at if profile else None)
+            )
+            await db.commit()
+    if (
+        account_role
+        and account_role.account_role == "candidate"
+        and profile
+        and profile.onboarding_completed != is_completed
+    ):
         profile.onboarding_completed = is_completed
         await db.commit()
-    if state and state.finished != is_completed:
+    if account_role and account_role.account_role == "candidate" and state and state.finished != is_completed:
         state.finished = is_completed
         await db.commit()
 
     # Automated welcome email dispatch on login after onboarding is completed:
-    if profile and is_completed and not profile.welcome_email_sent and not profile.welcome_email_claimed and user.get("email"):
+    if (
+        account_role
+        and account_role.account_role == "candidate"
+        and profile
+        and is_completed
+        and not profile.welcome_email_sent
+        and not profile.welcome_email_claimed
+        and user.get("email")
+    ):
         claim = await db.execute(
             update(CandidateProfile)
             .where(
@@ -120,6 +151,10 @@ async def sync_session(user: CurrentUser, db: AsyncSession = Depends(get_db)) ->
         email_verified=bool(user.get("email_verified")),
         onboarding_completed=is_completed,
         welcome_email_sent=bool(profile.welcome_email_sent) if profile else False,
+        account_role=account_role.account_role if account_role else None,
+        profile_completion_status=(
+            account_role.profile_completion_status if account_role else "not_started"
+        ),
     )
 
 
@@ -155,7 +190,7 @@ async def send_login_notification(user: CurrentUser) -> MessageResponse:
 
 
 @router.get("/profile", response_model=ProfileOut)
-async def get_profile(user: CurrentUser, db: AsyncSession = Depends(get_db)) -> ProfileOut:
+async def get_profile(user: CandidateUser, db: AsyncSession = Depends(get_db)) -> ProfileOut:
     """Return the authenticated user's full profile including activity stats."""
     profile = await db.scalar(
         select(CandidateProfile).where(CandidateProfile.supabase_user_id == user["id"])
@@ -200,7 +235,7 @@ async def get_profile(user: CurrentUser, db: AsyncSession = Depends(get_db)) -> 
 
 @router.put("/profile", response_model=ProfileOut)
 async def update_profile(
-    payload: ProfileIn, user: CurrentUser, db: AsyncSession = Depends(get_db)
+    payload: ProfileIn, user: CandidateUser, db: AsyncSession = Depends(get_db)
 ) -> ProfileOut:
     """Update editable profile fields (name, phone, location, birth_date, target_role, bio)."""
     profile = await db.scalar(
@@ -262,6 +297,7 @@ async def logout() -> MessageResponse:
 async def delete_account(user: CurrentUser, db: AsyncSession = Depends(get_db)) -> MessageResponse:
     """Delete the authenticated user's application data and stored files."""
     uid = user["id"]
+    await set_database_user_context(db, uid)
     storage_keys = (
         await db.scalars(
             select(Resume.storage_key).where(
@@ -306,6 +342,11 @@ async def delete_account(user: CurrentUser, db: AsyncSession = Depends(get_db)) 
     await db.execute(delete(Certificate).where(Certificate.user_id == uid))
     await db.execute(delete(CareerPreference).where(CareerPreference.user_id == uid))
     await db.execute(delete(OnboardingState).where(OnboardingState.user_id == uid))
+    owned_organizations = select(Organization.id).where(Organization.created_by == uid)
+    await db.execute(delete(RecruiterProfile).where(RecruiterProfile.user_id == uid))
+    await db.execute(delete(OrganizationMember).where(OrganizationMember.user_id == uid))
+    await db.execute(delete(Organization).where(Organization.id.in_(owned_organizations)))
+    await db.execute(delete(AccountRole).where(AccountRole.user_id == uid))
     await db.execute(delete(CandidateProfile).where(CandidateProfile.supabase_user_id == uid))
     await db.commit()
     return MessageResponse(message="Account data deleted.")
@@ -315,8 +356,12 @@ async def delete_account(user: CurrentUser, db: AsyncSession = Depends(get_db)) 
 async def me(user: CurrentUser, db: AsyncSession = Depends(get_db)) -> UserOut:
     try:
         await _ensure_profile_row(db, user["claims"])
+        await set_database_user_context(db, user["id"])
         profile = await db.scalar(
             select(CandidateProfile).where(CandidateProfile.supabase_user_id == user["id"])
+        )
+        account_role = await db.scalar(
+            select(AccountRole).where(AccountRole.user_id == user["id"])
         )
     except (SQLAlchemyError, OSError, TimeoutError) as exc:
         logger.exception("Database error while resolving /api/auth/me for user %s", user["id"])
@@ -330,6 +375,14 @@ async def me(user: CurrentUser, db: AsyncSession = Depends(get_db)) -> UserOut:
         email=user["email"],
         full_name=profile.full_name if profile else user["claims"].get("name"),
         email_verified=bool(user.get("email_verified")),
-        onboarding_completed=bool(profile.onboarding_completed) if profile else False,
+        onboarding_completed=(
+            account_role.onboarding_completed
+            if account_role
+            else bool(profile.onboarding_completed) if profile else False
+        ),
         welcome_email_sent=bool(profile.welcome_email_sent) if profile else False,
+        account_role=account_role.account_role if account_role else None,
+        profile_completion_status=(
+            account_role.profile_completion_status if account_role else "not_started"
+        ),
     )

@@ -5,10 +5,8 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  getCurrentFirebaseUser,
-  prepareFirebaseAuth,
-} from "@/lib/firebase/auth";
+import { prepareFirebaseAuth } from "@/lib/firebase/auth";
+import { getAuthenticatedLandingPath } from "@/lib/auth-routing";
 
 export default function OAuthCallbackPage() {
   const router = useRouter();
@@ -22,13 +20,8 @@ export default function OAuthCallbackPage() {
         await prepareFirebaseAuth();
         // Kept only for bookmarks from older deployments. New Google sign-ins
         // complete in the initiating page via signInWithPopup.
-        const user = await getCurrentFirebaseUser();
-        if (!user) {
-          if (active) router.replace("/auth/login");
-          return;
-        }
-
-        if (active) router.replace("/dashboard");
+        const path = await getAuthenticatedLandingPath();
+        if (active) router.replace(path);
       } catch (redirectError) {
         console.error("[firebase/auth] Google redirect sign-in failed.", redirectError);
         if (active) {

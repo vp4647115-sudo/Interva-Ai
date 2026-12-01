@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.db.session import Base, engine
 from app.main import app
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, require_candidate
 
 
 async def _init_tables():
@@ -39,6 +39,7 @@ def test_voice_interview_start_and_tts(client: TestClient) -> None:
 
     fastapi_app = app.app if hasattr(app, "app") else app
     fastapi_app.dependency_overrides[get_current_user] = mock_user
+    fastapi_app.dependency_overrides[require_candidate] = mock_user
     try:
         # 1. Start voice mode interview session
         start_res = client.post(

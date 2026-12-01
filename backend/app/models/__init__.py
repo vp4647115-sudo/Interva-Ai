@@ -5,7 +5,10 @@ know they are used (imported for their side-effects of registering table
 metadata with Base), without needing suppress comments.
 """
 from .communication import CommunicationSession
+from .account import AccountRole, Organization, OrganizationMember, RecruiterProfile
 from .interview import InterviewReport, InterviewTurn
+from .ats import ATSJob
+from .feature_flag import FeatureFlag, FeatureFlagAudit
 from .onboarding import (
     CareerPreference,
     Certificate,
@@ -33,4 +36,11 @@ __all__ = [
     "CandidateProfile",
     "InterviewTurn",
     "InterviewReport",
+    "ATSJob",
+    "FeatureFlag",
+    "FeatureFlagAudit",
+    "AccountRole",
+    "Organization",
+    "OrganizationMember",
+    "RecruiterProfile",
 ]

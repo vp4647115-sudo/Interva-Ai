@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "Profile Setup",
-  description: "Set your goals and preferences to personalize interview preparation.",
+  title: "Account Setup",
+  description: "Complete your private IntervAi account setup.",
   path: "/onboarding",
   noIndex: true,
 });
