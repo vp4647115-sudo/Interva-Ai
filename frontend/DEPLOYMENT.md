@@ -17,7 +17,8 @@ Gemini credentials and other server secrets belong on the backend only.
 - Set the frontend's `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, and `NEXT_PUBLIC_FIREBASE_APP_ID` in each Vercel environment. They must all belong to the same Firebase project. For production, set `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=intervai.vpnpro.in`; Next.js proxies Firebase's `/__/auth/*` and `/__/firebase/*` helper paths to `interv-ai-880ac.firebaseapp.com` so Firebase's popup helper can run on the first-party domain. Do not configure a redirect callback just for this application: Google sign-in uses Firebase's popup flow.
 - Confirm the deployed API is reachable over HTTPS and its auth, onboarding, and other required routes are available before testing the frontend.
 - Configure backend `SMTP_USER` and `SMTP_PASSWORD` so successful sign-ins can queue the HTML account-security notification email. `SMTP_HOST`, `SMTP_PORT`, and `ADMIN_EMAIL` can override the existing mail defaults.
-
+- Firebase browser authentication uses session persistence: closing the browser tab ends the local sign-in session; logging out signs out immediately. Test email/password and Google popup sign-in on every supported production browser after deploying this behavior.
+- The candidate onboarding completion email is sent once after successful onboarding and contains the profile details entered by that user, including sensitive fields such as address and certificate number. Ensure the recipient email is verified and remind users that email is not an encrypted storage vault; do not forward or expose these messages.
 Firebase's public web configuration is read from the `NEXT_PUBLIC_FIREBASE_*` variables in `lib/firebase/config.ts`.
 
 ## Local production checks

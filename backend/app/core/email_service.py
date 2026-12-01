@@ -103,8 +103,8 @@ def generate_login_notification_email(
         </td></tr>
         <tr><td style="padding:38px 36px 18px;">
           <p style="margin:0 0 12px;color:#6366f1;font-size:13px;font-weight:700;letter-spacing:1px;">ACCOUNT SECURITY</p>
-          <h1 style="margin:0;font-size:27px;line-height:1.3;color:#111827;">New sign-in to your account</h1>
-          <p style="margin:16px 0 0;font-size:16px;line-height:1.65;color:#667085;">Hi {name}, we noticed a successful sign-in to your Interview AI account.</p>
+          <h1 style="margin:0;font-size:27px;line-height:1.3;color:#111827;">You have successfully logged in</h1>
+          <p style="margin:16px 0 0;font-size:16px;line-height:1.65;color:#667085;">Hi {name}, you have successfully logged in to your Interview AI account.</p>
         </td></tr>
         <tr><td style="padding:10px 36px 24px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f8f9ff;border:1px solid #e4e7ff;border-radius:12px;">
@@ -133,8 +133,8 @@ def generate_login_notification_email(
 </html>"""
 
     text = (
-        f"New sign-in to your Interview AI account\n\n"
-        f"Hi {user_name or 'there'}, we noticed a successful sign-in.\n\n"
+        f"You have successfully logged in to your Interview AI account\n\n"
+        f"Hi {user_name or 'there'}, your sign-in was successful.\n\n"
         f"Account: {email}\n"
         f"Time: {login_time}\n\n"
         "If this was you, no action is needed. If you don't recognize this activity, "
@@ -157,15 +157,52 @@ def generate_welcome_email(
     education_summary: str | None = None,
     address: str | None = None,
     certificate_number: str | None = None,
+    phone: str | None = None,
+    location: str | None = None,
+    birth_date: str | None = None,
+    target_role: str | None = None,
+    bio: str | None = None,
+    education_details: list[str] | None = None,
+    experience_details: list[str] | None = None,
+    certificate_details: list[str] | None = None,
+    languages: list[str] | None = None,
     dashboard_url: str,
 ) -> EmailMessage:
-    """High-deliverability branded onboarding completion email. Displays the user's
-    complete onboarding details (Name, Email, Roles, Seniority, Skills, Experience,
-    Education) in a clean, professional HTML table card."""
+    """Build the one-time onboarding email with the saved profile summary."""
     name = _escape((user_name or "there").strip() or "there")
     user_email = _escape((email or "").strip())
     url = dashboard_url.rstrip("/")
 
+    details: list[tuple[str, str]] = [
+        ("Full name", user_name or ""),
+        ("Email", email),
+        ("Phone", phone or ""),
+        ("Location", location or ""),
+        ("Date of birth", birth_date or ""),
+        ("Target role", target_role or ""),
+        ("Profile summary", bio or ""),
+        ("Address", address or ""),
+        ("Certificate number", certificate_number or ""),
+        ("Target roles", ", ".join(target_roles or [])),
+        ("Seniority", seniority or ""),
+        ("Preferred industries", ", ".join(preferred_industries or [])),
+        ("Skills", ", ".join(skills or [])),
+    ]
+    details.extend((f"Education {index}", value) for index, value in enumerate(education_details or [], 1))
+    details.extend((f"Experience {index}", value) for index, value in enumerate(experience_details or [], 1))
+    details.extend((f"Certificate {index}", value) for index, value in enumerate(certificate_details or [], 1))
+    details.extend((f"Language {index}", value) for index, value in enumerate(languages or [], 1))
+    details = [(label, value.strip()) for label, value in details if value and value.strip()]
+    detail_rows_html = "".join(
+        "<tr>"
+        f'<td style="padding:10px 12px;border-bottom:1px solid #eef1f6;vertical-align:top;'
+        f'font-size:13px;font-weight:700;color:#344054;">{_escape(label)}</td>'
+        f'<td style="padding:10px 12px;border-bottom:1px solid #eef1f6;vertical-align:top;'
+        f'font-size:13px;line-height:1.55;color:#475467;white-space:pre-wrap;">{_escape(value)}</td>'
+        "</tr>"
+        for label, value in details
+    )
+    detail_lines = "\n".join(f"{label}: {value}" for label, value in details)
     subject = "You're all set! Welcome to Interview AI 🚀"
 
     html = f"""<!DOCTYPE html>
@@ -234,6 +271,19 @@ def generate_welcome_email(
                 </tr>
               </table>
 
+            </td>
+          </tr>
+
+          <!-- Saved profile details -->
+          <tr>
+            <td style="padding:5px 40px 30px;">
+              <h2 style="font-size:20px;color:#111827;margin:0 0 14px;">Your saved onboarding information</h2>
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #eef1f6;border-radius:12px;border-collapse:separate;border-spacing:0;">
+                {detail_rows_html}
+              </table>
+              <p style="font-size:12px;line-height:1.6;color:#667085;margin:14px 0 0;">
+                This email includes profile information you entered during onboarding. Keep it private and contact support if it was sent to you by mistake.
+              </p>
             </td>
           </tr>
 
@@ -331,6 +381,9 @@ Welcome to Interview AI. Your profile is ready, and your interview preparation j
 ✓ ONBOARDING COMPLETED
 Your preferences and profile information have been successfully saved. Interview AI is now personalized to help you prepare smarter and perform with confidence.
 
+YOUR SAVED ONBOARDING INFORMATION
+{detail_lines}
+
 What's next?
 - Practice with purpose: Start preparing for your next interview with AI-powered guidance.
 - Improve your confidence: Identify weaknesses and turn them into strengths.
@@ -400,6 +453,15 @@ def dispatch_welcome_email(
     education_summary: str | None = None,
     address: str | None = None,
     certificate_number: str | None = None,
+    phone: str | None = None,
+    location: str | None = None,
+    birth_date: str | None = None,
+    target_role: str | None = None,
+    bio: str | None = None,
+    education_details: list[str] | None = None,
+    experience_details: list[str] | None = None,
+    certificate_details: list[str] | None = None,
+    languages: list[str] | None = None,
     on_result=None,
 ) -> threading.Thread:
     """Send the onboarding welcome email containing all user details off the request path."""
@@ -416,6 +478,15 @@ def dispatch_welcome_email(
             education_summary=education_summary,
             address=address,
             certificate_number=certificate_number,
+            phone=phone,
+            location=location,
+            birth_date=birth_date,
+            target_role=target_role,
+            bio=bio,
+            education_details=education_details,
+            experience_details=experience_details,
+            certificate_details=certificate_details,
+            languages=languages,
             dashboard_url=get_settings().app_url,
         )
         try:

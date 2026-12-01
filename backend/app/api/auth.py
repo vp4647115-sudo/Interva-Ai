@@ -3,9 +3,9 @@ Google sign-in all happen client-side via the Firebase SDK; the backend only
 verifies Firebase ID tokens and syncs a candidate profile row (rule.md §2:
 no credential duplication).
 
-The welcome email is NOT sent here anymore — it is sent exactly once by
-POST /api/onboarding/complete after onboarding finishes. /sync and /me only
-report the database-owned onboarding state so the frontend can route."""
+The onboarding email is sent at most once after completion. The onboarding
+finish and auth sync paths use the database claim flags so concurrent requests
+do not send duplicate messages. /me reports database-owned state for routing."""
 from __future__ import annotations
 
 import logging

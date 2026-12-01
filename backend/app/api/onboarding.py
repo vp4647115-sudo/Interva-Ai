@@ -137,6 +137,14 @@ async def get_onboarding_details(db: AsyncSession, user_id: str) -> dict[str, An
     profile = await _get_profile(db, user_id)
     pref = await db.scalar(select(CareerPreference).where(CareerPreference.user_id == user_id))
     skills = (await db.scalars(select(Skill).where(Skill.user_id == user_id))).all()
+    languages = (await db.scalars(select(Language).where(Language.user_id == user_id))).all()
+    certificates = (
+        await db.scalars(
+            select(Certificate)
+            .where(Certificate.user_id == user_id)
+            .order_by(Certificate.created_at.desc())
+        )
+    ).all()
     experiences = (await db.scalars(select(Experience).where(Experience.user_id == user_id).order_by(Experience.created_at.desc()))).all()
     educations = (await db.scalars(select(Education).where(Education.user_id == user_id).order_by(Education.created_at.desc()))).all()
 
@@ -159,6 +167,56 @@ async def get_onboarding_details(db: AsyncSession, user_id: str) -> dict[str, An
         "education_summary": edu_summary,
         "address": onboarding_data.get("address"),
         "certificate_number": onboarding_data.get("certificateNumber"),
+        "phone": profile.phone if profile else None,
+        "location": profile.location if profile else None,
+        "birth_date": profile.birth_date if profile else None,
+        "target_role": profile.target_role if profile else None,
+        "bio": profile.bio if profile else None,
+        "education_details": [
+            " · ".join(
+                part
+                for part in (
+                    row.school,
+                    row.degree,
+                    row.field_of_study,
+                    row.qualification_type,
+                    f"{row.start_date}–{row.end_date or 'present'}" if row.start_date else None,
+                )
+                if part
+            )
+            for row in educations
+        ],
+        "experience_details": [
+            " · ".join(
+                part
+                for part in (
+                    row.title,
+                    row.company,
+                    f"{row.years:g} years" if row.years is not None else None,
+                    row.description,
+                    f"{row.start_date}–{row.end_date or 'present'}" if row.start_date else None,
+                )
+                if part
+            )
+            for row in experiences
+        ],
+        "certificate_details": [
+            " · ".join(
+                part
+                for part in (
+                    row.name,
+                    f"Issuer: {row.issuer}" if row.issuer else None,
+                    f"Credential ID: {row.cert_id}" if row.cert_id else None,
+                    f"Issued: {row.issue_date}" if row.issue_date else None,
+                    f"Expires: {row.expiration_date}" if row.expiration_date else None,
+                )
+                if part
+            )
+            for row in certificates
+        ],
+        "languages": [
+            f"{row.name} ({row.proficiency})" for row in languages
+        ],
     }
 
 

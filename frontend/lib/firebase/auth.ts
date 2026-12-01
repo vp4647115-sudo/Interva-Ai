@@ -4,7 +4,7 @@ import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
-  browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
   deleteUser,
   getAuth,
@@ -47,7 +47,7 @@ function getFirebaseApp(): FirebaseApp {
 function getFirebaseAuth(): Auth {
   if (_auth) return _auth;
   _auth = getAuth(getFirebaseApp());
-  _persistenceReady = setPersistence(_auth, browserLocalPersistence).catch((error: unknown) => {
+  _persistenceReady = setPersistence(_auth, browserSessionPersistence).catch((error: unknown) => {
     _persistenceError = error;
     console.error("[firebase/auth] Failed to configure browser persistence.", error);
   });

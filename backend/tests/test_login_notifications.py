@@ -122,4 +122,4 @@ def test_login_notification_sends_html_and_plain_text_parts(monkeypatch) -> None
     assert mime_message.get_content_type() == "multipart/alternative"
     parts = mime_message.get_payload()
     assert [part.get_content_type() for part in parts] == ["text/plain", "text/html"]
-    assert "New sign-in" in parts[1].get_payload(decode=True).decode("utf-8")
+    assert "successfully logged in" in parts[1].get_payload(decode=True).decode("utf-8")
