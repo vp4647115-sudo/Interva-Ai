@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { logout } from "@/lib/firebase/auth";
 
 const SIDEBAR_COLLAPSED_KEY = "intervai-sidebar-collapsed";
 
@@ -149,8 +151,11 @@ const groups: NavGroup[] = [
 ];
 
 export default function Sidebar() {
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true");
@@ -164,6 +169,21 @@ export default function Sidebar() {
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [mobileOpen]);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError(null);
+    try {
+      await logout();
+      setMobileOpen(false);
+      router.replace("/auth/login");
+      router.refresh();
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : "We couldn't log you out. Please try again.");
+      setLoggingOut(false);
+    }
+  };
 
   const toggleCollapsed = () => {
     setCollapsed((current) => {
@@ -235,9 +255,9 @@ export default function Sidebar() {
       {/* Logo */}
       <div className="flex items-center justify-between px-5 py-5">
         {!collapsed && (
-          <a href="#" className="text-2xl font-extrabold tracking-tight text-primary">
+          <Link href="/" className="text-2xl font-extrabold tracking-tight text-primary">
             Interv<span className="text-pink-accent">Ai</span>
-          </a>
+          </Link>
         )}
         <button
           onClick={toggleCollapsed}
@@ -303,6 +323,25 @@ export default function Sidebar() {
             </>
           )}
         </Link>
+        {logoutError && !collapsed && (
+          <p role="alert" className="mt-2 px-2 text-xs text-error">{logoutError}</p>
+        )}
+        <button
+          type="button"
+          onClick={() => void handleLogout()}
+          disabled={loggingOut}
+          aria-label="Log out"
+          title="Log out"
+          className={`mt-2 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-error transition-colors hover:bg-error-soft disabled:cursor-wait disabled:opacity-60 ${
+            collapsed ? "justify-center" : ""
+          }`}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
+            <path d="M10 17l5-5-5-5" />
+            <path d="M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+          </svg>
+          {!collapsed && (loggingOut ? "Logging out…" : "Log out")}
+        </button>
       </div>
     </aside>
     <div className="sticky top-0 z-40 flex min-h-14 items-center justify-between border-b border-border bg-surface px-4 py-2 md:hidden">
@@ -357,6 +396,19 @@ export default function Sidebar() {
               >
                 My Profile
               </Link>
+              {logoutError && <p role="alert" className="px-3 pt-2 text-xs text-error">{logoutError}</p>}
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                disabled={loggingOut}
+                className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-error hover:bg-error-soft disabled:cursor-wait disabled:opacity-60"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true">
+                  <path d="M10 17l5-5-5-5" />
+                  <path d="M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                </svg>
+                {loggingOut ? "Logging out…" : "Log out"}
+              </button>
             </div>
           </div>
         </div>
