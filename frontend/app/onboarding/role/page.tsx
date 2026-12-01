@@ -65,7 +65,10 @@ export default function RoleSelectionPage() {
         return;
       }
       await firebaseUser.reload();
-      if (!firebaseUser.emailVerified) {
+      const isGoogleSignIn = firebaseUser.providerData.some(
+        (provider) => provider.providerId === "google.com",
+      );
+      if (!firebaseUser.emailVerified && !isGoogleSignIn) {
         router.replace("/auth/verify");
         return;
       }

@@ -6,7 +6,10 @@ export async function getAuthenticatedLandingPath(): Promise<string> {
   if (!user) return "/auth/login";
 
   await user.reload();
-  if (!user.emailVerified) return "/auth/verify";
+  const isGoogleSignIn = user.providerData.some(
+    (provider) => provider.providerId === "google.com",
+  );
+  if (!user.emailVerified && !isGoogleSignIn) return "/auth/verify";
 
   const account = await apiClient.sync();
   if (!account.account_role) return "/onboarding/role";
