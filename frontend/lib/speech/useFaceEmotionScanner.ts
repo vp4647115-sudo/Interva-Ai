@@ -13,6 +13,30 @@ const MIN_FRAME_QUALITY = 0.55;
 type FaceLandmarker = import("@mediapipe/tasks-vision").FaceLandmarker;
 type Landmark = import("@mediapipe/tasks-vision").NormalizedLandmark;
 
+let xnnpackInfoRouted = false;
+
+function detectVideoFrame(landmarker: FaceLandmarker, video: HTMLVideoElement, timestamp: number) {
+  if (xnnpackInfoRouted) return landmarker.detectForVideo(video, timestamp);
+
+  const originalError = console.error;
+  let routedInfo = false;
+  console.error = (...args: Parameters<typeof console.error>) => {
+    if (typeof args[0] === "string" && args[0].startsWith("INFO: Created TensorFlow Lite XNNPACK delegate for CPU.")) {
+      routedInfo = true;
+      console.info(...args);
+      return;
+    }
+    originalError.apply(console, args);
+  };
+
+  try {
+    return landmarker.detectForVideo(video, timestamp);
+  } finally {
+    console.error = originalError;
+    xnnpackInfoRouted ||= routedInfo;
+  }
+}
+
 export interface FaceFrameObservation {
   timestamp: number;
   faceCount: number;
@@ -303,7 +327,7 @@ export function useFaceEmotionScanner(options?: FaceScannerOptions): FaceScanner
           const now = Date.now();
           const timestamp = Math.max(now, lastFrameTimeRef.current + 1);
           lastFrameTimeRef.current = timestamp;
-          const result = landmarker.detectForVideo(video, timestamp);
+          const result = detectVideoFrame(landmarker, video, timestamp);
           const frame = measureFrame(video, canvas);
           const faceCount = result.faceLandmarks.length;
           const landmarks = result.faceLandmarks[0] ?? [];

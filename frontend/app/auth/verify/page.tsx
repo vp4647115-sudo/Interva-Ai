@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged, sendEmailVerification } from "firebase/auth";
 import { firebaseAuth, prepareFirebaseAuth } from "@/lib/firebase/auth";
 import { getAuthenticatedLandingPath } from "@/lib/auth-routing";
+import { friendlyAuthError } from "@/lib/auth-errors";
 
 export default function VerifyEmailPage() {
   const router = useRouter();
@@ -19,7 +20,7 @@ export default function VerifyEmailPage() {
     let active = true;
     void prepareFirebaseAuth().catch((authError: unknown) => {
       if (active) {
-        setError(authError instanceof Error ? authError.message : "Unable to initialize email verification.");
+        setError(friendlyAuthError(authError));
         setState("signed-out");
       }
     });
@@ -36,11 +37,7 @@ export default function VerifyEmailPage() {
         if (active) setState(user.emailVerified ? "verified" : "unverified");
       } catch (verificationError) {
         if (active) {
-          setError(
-            verificationError instanceof Error
-              ? verificationError.message
-              : "We couldn't check your email verification status.",
-          );
+          setError(friendlyAuthError(verificationError));
           setState("unverified");
         }
       }
@@ -58,11 +55,7 @@ export default function VerifyEmailPage() {
       await sendEmailVerification(firebaseAuth.currentUser);
       setError("A new verification email has been sent.");
     } catch (resendError) {
-      setError(
-        resendError instanceof Error
-          ? resendError.message
-          : "We couldn't send a verification email. Please try again.",
-      );
+      setError(friendlyAuthError(resendError));
     }
   }
 
@@ -72,11 +65,7 @@ export default function VerifyEmailPage() {
     try {
       router.replace(await getAuthenticatedLandingPath());
     } catch (routeError) {
-      setError(
-        routeError instanceof Error
-          ? routeError.message
-          : "We couldn't load your account. Please try again.",
-      );
+      setError(friendlyAuthError(routeError));
       setRouting(false);
     }
   }

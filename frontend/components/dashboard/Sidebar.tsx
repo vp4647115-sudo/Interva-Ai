@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/lib/firebase/auth";
 
 const SIDEBAR_COLLAPSED_KEY = "intervai-sidebar-collapsed";
@@ -44,6 +44,15 @@ const groups: NavGroup[] = [
           <>
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
+          </>
+        ),
+      },
+      {
+        label: "Internships",
+        icon: icon(
+          <>
+            <rect x="3" y="7" width="18" height="14" rx="2" />
+            <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2" />
           </>
         ),
       },
@@ -128,6 +137,16 @@ const groups: NavGroup[] = [
         ),
       },
       {
+        label: "Skill Practice",
+        icon: icon(
+          <>
+            <path d="M4 19V5M4 19h16" />
+            <path d="m7 15 4-4 3 2 5-6" />
+            <path d="M16 7h3v3" />
+          </>
+        ),
+      },
+      {
         label: "Build Communication",
         icon: icon(
           <>
@@ -152,6 +171,7 @@ const groups: NavGroup[] = [
 
 export default function Sidebar({ role = "candidate" }: { role?: "candidate" | "recruiter" }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -196,6 +216,7 @@ export default function Sidebar({ role = "candidate" }: { role?: "candidate" | "
   const candidateRoutes: Record<string, string> = {
     Dashboard: "/dashboard",
     "Job Search": "/jobs",
+    Internships: "/internships",
     "Saved Jobs": "/saved-jobs",
     "Answer Library": "/answer-library",
     Preferences: "/preferences",
@@ -204,6 +225,7 @@ export default function Sidebar({ role = "candidate" }: { role?: "candidate" | "
     "Cover Letters": "/cover-letters",
     "Interview Buddy": "/interview-buddy",
     "Mock Interviews": "/mock-interviews",
+    "Skill Practice": "/skill-practice",
     "Build Communication": "/communication",
     "Live Training": "/communication/live-training",
     "My Profile": "/profile",
@@ -276,6 +298,9 @@ export default function Sidebar({ role = "candidate" }: { role?: "candidate" | "
           <ul className="space-y-1">
             {group.items.map((item) => {
               const href = routes[item.label];
+              const isActive = item.label === "Internships"
+                ? pathname.startsWith("/internships")
+                : item.active;
               return (
                 <li key={item.label}>
                   <Link
@@ -283,7 +308,7 @@ export default function Sidebar({ role = "candidate" }: { role?: "candidate" | "
                     title={item.label}
                     onClick={onNavigate}
                     className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
-                      item.active
+                      isActive
                         ? "bg-primary-soft text-primary"
                         : "text-ink-secondary hover:bg-surface-alt hover:text-ink-primary"
                     }`}

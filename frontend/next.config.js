@@ -59,8 +59,8 @@ const nextConfig = {
         key: "Strict-Transport-Security",
         value: "max-age=31536000; includeSubDomains",
       });
-      // Next.js development Webpack uses eval-based source maps; keep the
-      // stricter report-only policy on production without allowing unsafe-eval.
+      // Permit the pinned MediaPipe runtime and WebAssembly compilation without
+      // enabling general JavaScript eval.
       headers.push({
         key: "Content-Security-Policy-Report-Only",
         value: [
@@ -71,8 +71,8 @@ const nextConfig = {
           "img-src 'self' data: blob: https://images.unsplash.com https://*.googleusercontent.com",
           "font-src 'self' data:",
           "style-src 'self' 'unsafe-inline'",
-          "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.gstatic.com https://apis.google.com",
-          "connect-src 'self' https://nextapi.vpnpro.in https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.google-analytics.com https://generativelanguage.googleapis.com wss:",
+          "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://www.gstatic.com https://apis.google.com https://cdn.jsdelivr.net",
+          "connect-src 'self' https://nextapi.vpnpro.in https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.google-analytics.com https://generativelanguage.googleapis.com https://cdn.jsdelivr.net wss:",
           "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com",
           "media-src 'self' blob:",
           "form-action 'self' https://accounts.google.com",

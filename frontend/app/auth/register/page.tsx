@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { FirebaseError } from "firebase/app";
 import { useRouter } from "next/navigation";
 
 import { AuthCard } from "@/components/ui/AuthCard";
@@ -18,11 +17,17 @@ import {
   prepareFirebaseAuth,
 } from "@/lib/firebase/auth";
 import { apiClient } from "@/services/api";
+import { friendlyAuthError } from "@/lib/auth-errors";
 
 const schema = z.object({
   fullName: z.string().min(1, "Name is required"),
   email: z.string().email("Enter a valid email"),
-  password: z.string().min(8, "Use at least 8 characters"),
+  password: z.string()
+    .min(8, "Use at least 8 characters")
+    .regex(/[A-Z]/, "Add an uppercase letter")
+    .regex(/[a-z]/, "Add a lowercase letter")
+    .regex(/[0-9]/, "Add a number")
+    .regex(/[^A-Za-z0-9]/, "Add a symbol, such as ! or @"),
   consentTerms: z.literal(true, "You must accept the Terms and Privacy Policy"),
   consentAnalytics: z.boolean().optional(),
 });
@@ -34,37 +39,6 @@ function queueLoginNotification() {
   });
 }
 
-function friendlyError(err: unknown): string {
-  if (err instanceof FirebaseError) {
-    // Log the exact code so 400s from identitytoolkit are diagnosable.
-    console.error("[firebase/auth]", err.code, err.message);
-    switch (err.code) {
-      case "auth/email-already-in-use":
-        return "An account with this email already exists. Try logging in.";
-      case "auth/weak-password":
-        return "Password is too weak — use at least 8 characters.";
-      case "auth/invalid-email":
-        return "That email address doesn't look right.";
-      case "auth/operation-not-allowed":
-      case "auth/admin-restricted-operation":
-        return "Email sign-up isn't enabled yet. Enable the Email/Password provider in the Firebase console.";
-      case "auth/api-key-not-valid":
-        return "Firebase API key is invalid — check NEXT_PUBLIC_FIREBASE_* in .env.local.";
-      case "auth/network-request-failed":
-        return "Network error. Check your connection and try again.";
-      case "auth/popup-closed-by-user":
-        return "Google sign-in was cancelled.";
-      case "auth/popup-blocked":
-        return "Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.";
-      case "auth/unauthorized-domain":
-        return "This domain is not authorized for Google sign-in. Add it to Firebase Authentication's authorized domains.";
-      default:
-        return err.message;
-    }
-  }
-  console.error(err);
-  return "Something went wrong. Please try again.";
-}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -92,7 +66,7 @@ export default function RegisterPage() {
         }
       } catch (err) {
         if (!active) return;
-        setServerError(friendlyError(err));
+        setServerError(friendlyAuthError(err));
         setAuthReady(true);
         setBusy(false);
       }
@@ -112,7 +86,7 @@ export default function RegisterPage() {
       setSuccess("Account created! Check your inbox to verify your email.");
       router.replace("/auth/verify");
     } catch (err) {
-      setServerError(friendlyError(err));
+      setServerError(friendlyAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -127,7 +101,7 @@ export default function RegisterPage() {
       queueLoginNotification();
       router.replace(await getAuthenticatedLandingPath());
     } catch (err) {
-      setServerError(friendlyError(err));
+      setServerError(friendlyAuthError(err));
       setBusy(false);
     }
   }

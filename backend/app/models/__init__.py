@@ -8,6 +8,7 @@ from .communication import CommunicationSession
 from .account import AccountRole, Organization, OrganizationMember, RecruiterProfile
 from .interview import InterviewReport, InterviewTurn
 from .ats import ATSJob
+from .internship import Internship, InternshipApplication, InternshipCompany, SavedInternship
 from .feature_flag import FeatureFlag, FeatureFlagAudit
 from .onboarding import (
     CareerPreference,
@@ -37,6 +38,10 @@ __all__ = [
     "InterviewTurn",
     "InterviewReport",
     "ATSJob",
+    "Internship",
+    "InternshipApplication",
+    "InternshipCompany",
+    "SavedInternship",
     "FeatureFlag",
     "FeatureFlagAudit",
     "AccountRole",

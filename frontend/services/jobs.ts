@@ -13,6 +13,7 @@ export interface Job {
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string | null;
+  salaryText?: string | null;
   description: string | null;
   skills: string[];
   postedAt: string | null;
@@ -73,6 +74,7 @@ export async function searchJobs(
 }
 
 export function formatSalary(job: Job): string | null {
+  if (job.salaryText) return job.salaryText;
   if (job.salaryMin == null && job.salaryMax == null) return null;
   const cur = job.salaryCurrency ?? "";
   const fmt = (n: number) => n.toLocaleString();

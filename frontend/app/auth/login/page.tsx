@@ -8,7 +8,6 @@ import { z } from "zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FirebaseError } from "firebase/app";
 
 import { AuthCard } from "@/components/ui/AuthCard";
 import { AuthTrustPanel } from "@/components/auth/AuthTrustPanel";
@@ -20,6 +19,7 @@ import {
   prepareFirebaseAuth,
 } from "@/lib/firebase/auth";
 import { apiClient } from "@/services/api";
+import { friendlyAuthError } from "@/lib/auth-errors";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -33,29 +33,6 @@ function queueLoginNotification() {
   });
 }
 
-function friendlyError(err: unknown): string {
-  if (err instanceof FirebaseError) {
-    switch (err.code) {
-      case "auth/invalid-credential":
-      case "auth/user-not-found":
-      case "auth/wrong-password":
-        return "Incorrect email or password.";
-      case "auth/too-many-requests":
-        return "Too many attempts. Please try again later.";
-      case "auth/popup-closed-by-user":
-        return "Google sign-in was cancelled.";
-      case "auth/popup-blocked":
-        return "Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.";
-      case "auth/unauthorized-domain":
-        return "This domain is not authorized for Google sign-in. Add it to Firebase Authentication's authorized domains.";
-      case "auth/network-request-failed":
-        return "Network error. Check your connection and try again.";
-      default:
-        return err.message;
-    }
-  }
-  return err instanceof Error ? err.message : "Something went wrong. Please try again.";
-}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -78,7 +55,7 @@ export default function LoginPage() {
         }
       } catch (err) {
         if (!active) return;
-        setServerError(friendlyError(err));
+        setServerError(friendlyAuthError(err));
         setAuthReady(true);
         setBusy(false);
       }
@@ -98,7 +75,7 @@ export default function LoginPage() {
       queueLoginNotification();
       router.replace(await getAuthenticatedLandingPath());
     } catch (err) {
-      setServerError(friendlyError(err));
+      setServerError(friendlyAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -113,7 +90,7 @@ export default function LoginPage() {
       queueLoginNotification();
       router.replace(await getAuthenticatedLandingPath());
     } catch (err) {
-      setServerError(friendlyError(err));
+      setServerError(friendlyAuthError(err));
       setBusy(false);
     }
   }

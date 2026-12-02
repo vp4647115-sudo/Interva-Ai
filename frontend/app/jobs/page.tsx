@@ -1,16 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import Sidebar from "@/components/dashboard/Sidebar";
 import JobCard from "@/components/jobs/JobCard";
 import JobDetails from "@/components/jobs/JobDetails";
 import { EmptyJobs, JobSkeleton, JobsError } from "@/components/jobs/JobStates";
 import { emptyFilters, searchJobs, type Job, type JobSearchFilters } from "@/services/jobs";
+import DevGlobalJobsSearch from "@/components/jobs/DevGlobalJobsSearch";
 
 const HISTORY_KEY = "intervai-job-search-history";
 
 export default function JobSearchPage() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") === "internships" ? "internships" : "jobs";
+  return (
+    <div className="flex min-h-screen flex-col bg-background md:flex-row">
+      <Sidebar />
+      <main className="min-w-0 flex-1 bg-[#fbfbfe]">
+        <header className="border-b border-border bg-white px-5 py-6 sm:px-8">
+          <div className="mx-auto max-w-7xl">
+            <h1 className="text-3xl font-extrabold tracking-tight text-ink-primary">Jobs &amp; Internships</h1>
+            <p className="mt-2 text-sm text-ink-secondary">Live listings from across the web, updated continuously.</p>
+          </div>
+        </header>
+        <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8"><DevGlobalJobsSearch initialTab={initialTab} /></div>
+      </main>
+    </div>
+  );
+}
+
+function LegacyJobSearchPage() {
   const [filters, setFilters] = useState<JobSearchFilters>(emptyFilters);
   const [submitted, setSubmitted] = useState<JobSearchFilters | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);

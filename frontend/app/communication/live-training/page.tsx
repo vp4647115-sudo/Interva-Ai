@@ -5,16 +5,27 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
+  AudioLines,
+  BookOpenCheck,
+  BrainCircuit,
   Camera,
   CameraOff,
+  ChevronDown,
+  CircleHelp,
+  Clock3,
+  Languages,
   MessageSquare,
   Mic,
+  Mic2,
   MicOff,
   Radio,
+  SpellCheck,
   Sparkles,
   Square,
   TriangleAlert,
   Volume2,
+  Zap,
 } from "lucide-react";
 import RequireOnboarding from "@/components/auth/RequireOnboarding";
 import Sidebar from "@/components/dashboard/Sidebar";
@@ -285,6 +296,7 @@ function LiveTrainingContent() {
   const [error, setError] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
   const [shareVisualCues, setShareVisualCues] = useState(false);
+  const [showCustomize, setShowCustomize] = useState(false);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
@@ -502,129 +514,191 @@ function LiveTrainingContent() {
 
       {/* ── SETUP PHASE ────────────────────────────────────────────── */}
       {phase === "setup" && (
-        <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8 sm:px-8">
-          <div className="rounded-card border border-border bg-white p-6 shadow-card sm:p-8">
-            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-primary">
-              <Radio className="h-4 w-4" /> Live AI Coach — Face to Face
-            </div>
-            <p className="mt-3 text-sm leading-6 text-ink-secondary">
-              Start a <strong className="text-ink-primary">real-time voice conversation</strong> with
-              your AI communication coach. Your camera will appear on the left, and the AI coach avatar
-              on the right — just like a real face-to-face training session.
-            </p>
-
-            {/* Skill selector */}
-            <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              <div>
-                <label className="text-xs font-extrabold uppercase tracking-wider text-ink-secondary">
-                  Training skill
-                </label>
-                <div className="mt-2 space-y-1.5">
-                  {skills.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setSkill(s.id)}
-                      className={`w-full rounded-xl px-3 py-2.5 text-left text-sm font-bold transition ${
-                        skill === s.id
-                          ? "bg-primary-soft text-primary"
-                          : "text-ink-secondary hover:bg-surface-alt"
-                      }`}
-                    >
-                      {s.name}{" "}
-                      <span className="ml-1 text-[10px] font-semibold text-ink-muted">{s.category}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-extrabold uppercase tracking-wider text-ink-secondary">
-                  Session mode
-                </label>
-                <div className="mt-2 space-y-1.5">
-                  {modes.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setMode(m.id)}
-                      className={`w-full rounded-xl px-3 py-2.5 text-left text-sm font-bold transition ${
-                        mode === m.id
-                          ? "bg-primary-soft text-primary"
-                          : "text-ink-secondary hover:bg-surface-alt"
-                      }`}
-                    >
-                      {m.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Question */}
-            <div className="mt-6 rounded-xl border border-primary/20 bg-primary-soft/30 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-ink-muted">
-                First question
-              </p>
-              <p className="mt-2 text-lg font-extrabold leading-7 text-ink-primary">
-                &quot;{question}&quot;
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {STARTER_QUESTIONS.filter((q) => q !== question).slice(0, 3).map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => setQuestion(q)}
-                    className="rounded-pill border border-border px-3 py-1.5 text-xs font-bold text-ink-secondary hover:border-primary hover:text-primary"
-                  >
-                    {q.slice(0, 30)}…
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4">
-              <input
-                type="checkbox"
-                checked={shareVisualCues}
-                onChange={(event) => setShareVisualCues(event.target.checked)}
-                className="mt-1 h-4 w-4 accent-primary"
-              />
-              <span>
-                <span className="block text-sm font-extrabold text-ink-primary">
-                  Enable local camera coaching and share measured summaries with Gemini
-                </span>
-                <span className="mt-1 block text-xs leading-5 text-ink-muted">
-                  Video stays on this device. Gemini receives only quality-qualified 5-second summaries of face visibility, head direction, and facial movement, never camera frames. These are approximate presentation cues, not emotion or interview scores.
-                </span>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-12 sm:px-8">
+          <section className="relative mt-6 overflow-hidden rounded-[26px] border border-[#e4e9f5] bg-gradient-to-r from-[#f3f0ff] via-[#edf3ff] to-[#e5f4ff] px-6 py-8 sm:px-10 sm:py-9">
+            <div className="relative z-10 max-w-2xl lg:max-w-[58%]">
+              <span className="inline-flex items-center gap-2 rounded-full bg-[#211b86] px-3.5 py-1.5 text-xs font-extrabold tracking-wide text-white shadow-sm">
+                <Sparkles className="h-3.5 w-3.5 text-[#dcd7ff]" /> Speak AI
               </span>
-            </label>
+              <h2 className="mt-4 text-[clamp(2rem,5vw,3.3rem)] font-black leading-[1.05] tracking-tight text-[#34343b]">
+                English Comms <span className="text-[#0879e8]">Test</span>
+              </h2>
+              <p className="mt-3 text-sm font-medium text-[#5e6471] sm:text-base">
+                Find your spoken English level in a few minutes.
+              </p>
+            </div>
 
-            {/* Training info */}
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            <div className="relative mx-auto mt-8 flex h-36 max-w-[390px] items-center justify-center lg:absolute lg:right-8 lg:top-1/2 lg:mt-0 lg:w-[38%] lg:-translate-y-1/2">
+              <div className="absolute h-36 w-36 rounded-full bg-white/70 shadow-[0_12px_35px_rgba(80,100,150,0.12)]" />
+              <div className="relative flex h-28 w-20 items-center justify-center rounded-[42%] border border-white/80 bg-gradient-to-b from-[#fafcff] via-[#dce5f0] to-[#8291a3] shadow-[0_15px_24px_rgba(49,62,86,0.25)]">
+                <div className="flex h-[76px] w-9 flex-col justify-center gap-1 rounded-full border border-[#677487] bg-gradient-to-b from-[#343c49] to-[#0e1724] px-1.5 shadow-inner">
+                  {[0, 1, 2, 3, 4].map((line) => <span key={line} className="h-[3px] rounded-full bg-[#bdc9d8]/80" />)}
+                </div>
+                <div className="absolute -bottom-5 h-8 w-1 rounded-full bg-[#8794a5]" />
+                <div className="absolute -bottom-6 h-1.5 w-16 rounded-full bg-[#8794a5]" />
+              </div>
               {[
-                { icon: <Camera className="h-5 w-5" />, label: "Camera Controls", desc: "Toggle camera on/off anytime like Google Meet" },
-                { icon: <Mic className="h-5 w-5" />, label: "Microphone", desc: "AI listens and responds live" },
-                { icon: <Volume2 className="h-5 w-5" />, label: "AI Avatar", desc: "Interactive bot on the right" },
+                { label: "Pronunciation", icon: <Mic2 className="h-4 w-4" />, className: "left-1 top-0" },
+                { label: "Grammar", icon: <SpellCheck className="h-4 w-4" />, className: "right-5 top-1" },
+                { label: "Vocabulary", icon: <AudioLines className="h-4 w-4" />, className: "right-0 bottom-2" },
+                { label: "Fluency", icon: <BrainCircuit className="h-4 w-4" />, className: "left-3 bottom-0" },
               ].map((item) => (
-                <div key={item.label} className="flex items-start gap-3 rounded-xl bg-surface-alt p-3">
-                  <div className="mt-0.5 text-primary">{item.icon}</div>
+                <div key={item.label} className={`absolute ${item.className} flex h-[68px] w-[68px] flex-col items-center justify-center gap-1 rounded-full border border-white bg-white/95 text-[#262b36] shadow-[0_8px_20px_rgba(57,74,110,0.14)]`}>
+                  {item.icon}
+                  <span className="text-[9px] font-extrabold">{item.label}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="mt-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-extrabold text-ink-primary">Start Practicing</h2>
+              <Link href="/communication/progress" className="inline-flex items-center gap-2 rounded-full border border-[#cfe0ff] bg-[#f7faff] px-4 py-2 text-xs font-bold text-[#1768c4] transition-colors hover:bg-[#edf5ff]">
+                My Attempts <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div className="mt-4 rounded-[20px] border-2 border-[#dbeafd] bg-gradient-to-r from-[#f2f8ff] to-white p-5 shadow-[0_8px_24px_rgba(43,87,150,0.05)] sm:p-6">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#dbeaff] to-[#a7c8f2] text-[#174c87] shadow-inner">
+                    <Languages className="h-6 w-6" />
+                  </div>
                   <div>
-                    <p className="text-sm font-extrabold text-ink-primary">{item.label}</p>
-                    <p className="text-xs text-ink-muted">{item.desc}</p>
+                    <h3 className="text-base font-extrabold text-[#202b3c]">English Communication Practice</h3>
+                    <p className="mt-1 text-sm text-[#66748a]">Get personal AI feedback after your practice session.</p>
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-[11px] font-semibold text-[#556274]">
+                      <span className="inline-flex items-center gap-1.5"><CircleHelp className="h-3.5 w-3.5" /> One live session</span>
+                      <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> A few minutes</span>
+                      <span className="inline-flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Personalized feedback</span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void startSession()}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#0879e8] px-7 py-3 text-sm font-extrabold text-white shadow-[0_5px_14px_rgba(8,121,232,0.2)] transition-all hover:-translate-y-0.5 hover:bg-[#066ad0]"
+                >
+                  <Mic className="h-4 w-4" /> Start Practice
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowCustomize((value) => !value)}
+                aria-expanded={showCustomize}
+                className="mt-5 inline-flex items-center gap-2 border-t border-[#e3ebf5] pt-4 text-xs font-bold text-[#33618e] transition-colors hover:text-[#0879e8]"
+              >
+                Customize your practice
+                <ChevronDown className={`h-4 w-4 transition-transform ${showCustomize ? "rotate-180" : ""}`} />
+              </button>
+
+              {showCustomize && (
+                <div className="mt-4 grid gap-5 border-t border-[#e3ebf5] pt-5 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-ink-secondary">Training skill</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {skills.map((item) => (
+                        <button key={item.id} type="button" onClick={() => setSkill(item.id)} className={`rounded-full border px-3 py-2 text-xs font-bold transition-colors ${skill === item.id ? "border-[#3185dd] bg-[#e8f3ff] text-[#1264b3]" : "border-[#dfe5ec] bg-white text-[#586575] hover:border-[#9fc4e9]"}`}>
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-ink-secondary">Conversation style</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {modes.map((item) => (
+                        <button key={item.id} type="button" onClick={() => setMode(item.id)} className={`rounded-full border px-3 py-2 text-xs font-bold transition-colors ${mode === item.id ? "border-[#3185dd] bg-[#e8f3ff] text-[#1264b3]" : "border-[#dfe5ec] bg-white text-[#586575] hover:border-[#9fc4e9]"}`}>
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-ink-secondary">Choose a starter question</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {STARTER_QUESTIONS.map((item) => (
+                        <button key={item} type="button" onClick={() => setQuestion(item)} className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${question === item ? "border-[#3185dd] bg-[#e8f3ff] text-[#1264b3]" : "border-[#dfe5ec] bg-white text-[#586575] hover:border-[#9fc4e9]"}`}>
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#e3e8ef] bg-white p-4 sm:col-span-2">
+                    <input type="checkbox" checked={shareVisualCues} onChange={(event) => setShareVisualCues(event.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
+                    <span>
+                      <span className="block text-sm font-extrabold text-ink-primary">Enable optional camera coaching</span>
+                      <span className="mt-1 block text-xs leading-5 text-ink-muted">Video stays on this device. Gemini receives only quality-qualified summaries of presentation cues, never camera frames.</span>
+                    </span>
+                  </label>
+                  <div className="flex items-center gap-2 text-xs text-[#66748a] sm:col-span-2"><span className="font-bold text-[#26364a]">Selected:</span> {activeSkill?.name ?? "Communication"} · {modes.find((item) => item.id === mode)?.name ?? "Free conversation"} · “{question}”</div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="mt-10">
+            <h2 className="text-lg font-extrabold text-ink-primary">How the practice test works</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                { number: "1", title: "Read the question", description: "Take a moment to think about your response.", icon: <CircleHelp className="h-6 w-6" />, color: "bg-[#fff8df] text-[#815c00]", iconColor: "text-[#353535]" },
+                { number: "2", title: "Record your answer", description: "Speak naturally. You can stop and try again.", icon: <Mic2 className="h-6 w-6" />, color: "bg-[#e2f0ff] text-[#07529a]", iconColor: "text-[#353535]" },
+                { number: "3", title: "Get instant feedback", description: "Review your score, transcript, and one practical tip.", icon: <Zap className="h-6 w-6" />, color: "bg-[#fde8ef] text-[#b32658]", iconColor: "text-[#353535]" },
+                { number: "4", title: "Check your CEFR score", description: "See your communication level after your submission.", icon: <Award className="h-6 w-6" />, color: "bg-[#eee9ff] text-[#5141a6]", iconColor: "text-[#353535]" },
+              ].map((item) => (
+                <div key={item.number} className={`relative min-h-[156px] overflow-hidden rounded-2xl p-4 shadow-[0_6px_20px_rgba(36,54,80,0.04)] sm:p-5 ${item.color}`}>
+                  <span aria-hidden="true" className="absolute -right-1 -top-5 select-none text-[92px] font-black leading-none text-black/[0.08]">{item.number}</span>
+                  <div className={`relative flex h-9 w-9 items-center justify-center ${item.iconColor}`}>{item.icon}</div>
+                  <div className="relative mt-7">
+                    <h3 className="text-sm font-extrabold">{item.title}</h3>
+                    <p className="mt-1.5 text-[11px] leading-4 opacity-80">{item.description}</p>
                   </div>
                 </div>
               ))}
             </div>
+          </section>
 
-            {/* Start button */}
-            <button
-              type="button"
-              onClick={() => void startSession()}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-pill bg-primary px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_3px_0_#4b31d1] hover:bg-primary-hover sm:w-auto"
-            >
-              <Radio className="h-4 w-4" /> Start Live Training
-            </button>
-          </div>
+          <section className="relative mt-10 overflow-hidden rounded-[24px] border border-[#e5eaf2] bg-white px-5 py-7 sm:px-8">
+            <div className="pointer-events-none absolute inset-x-0 bottom-14 h-24 bg-[linear-gradient(180deg,rgba(197,220,255,0.05),rgba(176,216,240,0.5),rgba(222,212,255,0.55))]" />
+            <div className="relative">
+              <div className="text-center">
+                <p className="text-xs font-semibold text-[#788397]">A simple guide to spoken English levels</p>
+                <h2 className="mt-1 text-lg font-extrabold text-[#263247]">CEFR level reference</h2>
+              </div>
+              <div className="mt-6 grid grid-cols-3 gap-y-5 sm:grid-cols-6">
+                {[
+                  { level: "A1", name: "Beginner", range: "0 – 3.0", color: "text-[#75808e]" },
+                  { level: "A2", name: "Elementary", range: "3.0 – 4.0", color: "text-[#75808e]" },
+                  { level: "B1", name: "Intermediate", range: "4.0 – 5.5", color: "text-[#b55e4f]" },
+                  { level: "B2", name: "Upper-intermediate", range: "5.5 – 6.5", color: "text-[#b55e4f]" },
+                  { level: "C1", name: "Advanced", range: "6.5 – 8.5", color: "text-[#a77b2e]" },
+                  { level: "C2", name: "Proficient", range: "8.5 – 9.0", color: "text-[#a77b2e]" },
+                ].map((item) => (
+                  <div key={item.level} className={`relative z-10 flex flex-col items-center ${item.color}`}>
+                    <span className="text-2xl font-black tracking-tight">{item.level}</span>
+                    <span className="mt-1 text-[10px] font-bold text-[#3d4654]">{item.name}</span>
+                    <span className="mt-0.5 text-[9px] text-[#8290a1]">{item.range}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="relative z-10 mt-6 flex flex-wrap justify-center gap-2 sm:gap-0">
+                {[
+                  { label: "Pronunciation", icon: <Mic2 className="h-5 w-5" />, color: "border-[#c7e0fa] bg-[#c4e0fa] text-[#125b9a]" },
+                  { label: "Fluency", icon: <AudioLines className="h-5 w-5" />, color: "border-[#f8d7bd] bg-[#fbe0c9] text-[#a75a19]" },
+                  { label: "Grammar", icon: <SpellCheck className="h-5 w-5" />, color: "border-[#bcebd7] bg-[#c1efdb] text-[#21805a]" },
+                  { label: "Vocabulary", icon: <Languages className="h-5 w-5" />, color: "border-[#f4cadb] bg-[#f6d1df] text-[#b23d69]" },
+                  { label: "Relevance", icon: <BrainCircuit className="h-5 w-5" />, color: "border-[#d5cdf5] bg-[#d9d2fa] text-[#5d50aa]" },
+                ].map((item) => (
+                  <div key={item.label} className={`flex h-[90px] w-[90px] flex-col items-center justify-center gap-2 rounded-full border-2 shadow-sm sm:h-[102px] sm:w-[102px] sm:-ml-1 ${item.color}`}>
+                    {item.icon}<span className="text-[10px] font-semibold">{item.label}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="relative z-10 mt-4 text-center text-[11px] text-[#788397]">Scores reflect individual speaking dimensions; CEFR is shown as a learning reference.</p>
+            </div>
+          </section>
         </main>
       )}
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Award,
   BarChart3,
@@ -28,6 +29,7 @@ import { useVoiceAnswer } from "@/lib/speech/useVoiceAnswer";
 import {
   CodeRunResponse,
   finishInterviewSession,
+  getInterviewReport,
   InterviewReportData,
   runCandidateCode,
   startInterviewSession,
@@ -37,7 +39,103 @@ import {
 
 
 
-type Phase = "setup" | "active" | "turn_feedback" | "report";
+type Phase = "setup" | "active" | "turn_feedback" | "report" | "complete";
+
+const ROLE_CATALOG = [
+  { title: "AI Engineer", category: "Technology", description: "Builds and deploys machine learning models and AI-powered systems.", companies: ["Microsoft", "Google", "NVIDIA"], skills: "Python, ML, LLMs, PyTorch" },
+  { title: "Android App Developer", category: "Technology", description: "Builds native Android applications and mobile experiences.", companies: ["Google", "Uber", "Swiggy"], skills: "Kotlin, Android SDK, APIs" },
+  { title: "Backend Engineer", category: "Technology", description: "Designs APIs, databases, services, and distributed systems.", companies: ["Amazon", "Atlassian", "Stripe"], skills: "Node.js, Python, SQL, APIs" },
+  { title: "Frontend Developer", category: "Technology", description: "Creates accessible, performant web interfaces.", companies: ["Meta", "Netflix", "Adobe"], skills: "React, CSS, TypeScript" },
+  { title: "Data Analyst", category: "Data", description: "Turns business data into insights and decisions.", companies: ["Google", "Deloitte", "Accenture"], skills: "SQL, Excel, Tableau, Python" },
+  { title: "Data Scientist", category: "Data", description: "Builds statistical models and production data solutions.", companies: ["Amazon", "Meta", "Airbnb"], skills: "Statistics, Python, ML" },
+  { title: "Cybersecurity Analyst", category: "Technology", description: "Protects systems, networks, applications, and data.", companies: ["IBM", "Palo Alto Networks", "CrowdStrike"], skills: "Security, SIEM, Networking" },
+  { title: "DevOps Engineer", category: "Technology", description: "Automates infrastructure, delivery, and cloud operations.", companies: ["AWS", "Red Hat", "Microsoft"], skills: "Docker, Kubernetes, CI/CD" },
+  { title: "Product Manager", category: "Business", description: "Defines product strategy and leads cross-functional delivery.", companies: ["Google", "Microsoft", "Flipkart"], skills: "Strategy, Research, Roadmaps" },
+  { title: "Business Analyst", category: "Business", description: "Improves processes using data and stakeholder requirements.", companies: ["Deloitte", "KPMG", "Accenture"], skills: "Requirements, SQL, Reporting" },
+  { title: "Digital Marketing Manager", category: "Marketing", description: "Plans campaigns across search, social, content, and analytics.", companies: ["HubSpot", "Adobe", "Unilever"], skills: "SEO, Analytics, Campaigns" },
+  { title: "UI/UX Designer", category: "Design", description: "Creates intuitive user journeys and polished digital experiences.", companies: ["Figma", "Airbnb", "Spotify"], skills: "Figma, Research, Prototyping" },
+  { title: "Graphic Designer", category: "Design", description: "Produces visual identities and marketing creative.", companies: ["Canva", "Adobe", "Nike"], skills: "Illustrator, Branding, Layout" },
+  { title: "Financial Analyst", category: "Finance", description: "Analyzes financial performance, forecasts, and investments.", companies: ["Goldman Sachs", "JPMorgan", "EY"], skills: "Excel, Forecasting, Valuation" },
+  { title: "Human Resources Specialist", category: "Business", description: "Supports hiring, employee relations, and people programs.", companies: ["Infosys", "TCS", "Accenture"], skills: "Recruiting, Policies, HRIS" },
+  { title: "Sales Representative", category: "Sales", description: "Generates pipeline, builds relationships, and closes deals.", companies: ["Salesforce", "HubSpot", "Oracle"], skills: "Prospecting, Negotiation, CRM" },
+];
+
+const COMPANY_DOMAINS: Record<string, string> = {
+  Microsoft: "microsoft.com",
+  Google: "google.com",
+  NVIDIA: "nvidia.com",
+  Uber: "uber.com",
+  Swiggy: "swiggy.com",
+  Amazon: "amazon.com",
+  Atlassian: "atlassian.com",
+  Stripe: "stripe.com",
+  Meta: "meta.com",
+  Netflix: "netflix.com",
+  Adobe: "adobe.com",
+  Deloitte: "deloitte.com",
+  Accenture: "accenture.com",
+  Airbnb: "airbnb.com",
+  IBM: "ibm.com",
+  "Palo Alto Networks": "paloaltonetworks.com",
+  CrowdStrike: "crowdstrike.com",
+  AWS: "aws.amazon.com",
+  "Red Hat": "redhat.com",
+  Flipkart: "flipkart.com",
+  KPMG: "kpmg.com",
+  HubSpot: "hubspot.com",
+  Unilever: "unilever.com",
+  Figma: "figma.com",
+  Spotify: "spotify.com",
+  Canva: "canva.com",
+  Nike: "nike.com",
+  "Goldman Sachs": "goldmansachs.com",
+  JPMorgan: "jpmorgan.com",
+  EY: "ey.com",
+  Infosys: "infosys.com",
+  TCS: "tcs.com",
+  Salesforce: "salesforce.com",
+  Oracle: "oracle.com",
+};
+
+const COMPANY_LOGO_EXTENSIONS: Record<string, string> = {
+  "Palo Alto Networks": "svg",
+  Spotify: "svg",
+  TCS: "svg",
+};
+
+function CompanyLogo({ company, size = 24 }: { company: string; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  const domain = COMPANY_DOMAINS[company];
+
+  if (!domain || failed) {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-flex shrink-0 items-center justify-center rounded-md bg-white text-xs font-extrabold text-[#374151]"
+        style={{ width: size, height: size }}
+      >
+        {company.slice(0, 1)}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-white"
+      style={{ width: size, height: size }}
+    >
+      <img
+        src={`/company-logos/${company.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}.${COMPANY_LOGO_EXTENSIONS[company] ?? "png"}`}
+        alt={`${company} logo`}
+        width={size}
+        height={size}
+        className="h-full w-full object-contain"
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  );
+}
 
 interface PastTurnRecord {
   turnNumber: number;
@@ -48,10 +146,15 @@ interface PastTurnRecord {
 }
 
 export default function MockInterviewsPage() {
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("setup");
 
   // Setup form state
   const [role, setRole] = useState("Backend Engineer");
+  const [roleSearch, setRoleSearch] = useState("");
+  const [category, setCategory] = useState("All");
+  const [companyMode, setCompanyMode] = useState(false);
+  const featuredCompanies = ROLE_CATALOG.find((option) => option.title === role)?.companies ?? ROLE_CATALOG[0].companies;
   const [difficulty] = useState<"easy" | "medium" | "hard">("medium");
   const [interviewType] = useState<"technical" | "behavioral" | "mixed">("technical");
   const [durationMinutes] = useState(30);
@@ -158,13 +261,13 @@ export default function MockInterviewsPage() {
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
-  const handleStartInterview = async () => {
-    if (!role.trim()) return;
+  const handleStartInterview = async (selectedRole = role) => {
+    if (!selectedRole.trim()) return;
     setError(null);
     setLoading(true);
     try {
       const res = await startInterviewSession({
-        role: role.trim(),
+        role: selectedRole.trim(),
         interviewType,
         difficulty,
         durationMinutes,
@@ -193,6 +296,37 @@ export default function MockInterviewsPage() {
       setLoading(false);
     }
   };
+
+  const handleStartInterviewRef = useRef(handleStartInterview);
+  handleStartInterviewRef.current = handleStartInterview;
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reportId = params.get("report");
+    if (reportId) {
+      window.history.replaceState(null, "", "/mock-interviews");
+      let active = true;
+      void getInterviewReport(reportId).then((result) => {
+        if (!active) return;
+        setRole(result.role);
+        setReport(normalizeReport(result));
+        setPhase("report");
+      }).catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load the interview report.");
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (params.get("start") !== "1") return;
+    const requestedRole = params.get("role");
+    if (!requestedRole?.trim()) return;
+
+    window.history.replaceState(null, "", "/mock-interviews");
+    setRole(requestedRole);
+    void handleStartInterviewRef.current(requestedRole);
+  }, []);
 
   const handleSubmitTurnAnswer = async () => {
     const finalAnswer = inputMode === "coding" ? (code.trim() || answer.trim()) : answer.trim();
@@ -281,12 +415,19 @@ export default function MockInterviewsPage() {
         <header className="border-b border-border bg-white px-5 py-6 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight text-ink-primary flex items-center gap-2.5">
-                <Sparkles className="h-7 w-7 text-primary" /> AI Mock Interview
-              </h1>
-              <p className="mt-1 text-sm text-ink-secondary">
-                Multi-turn adaptive technical & behavioral evaluation engine.
-              </p>
+            <div className="inline-flex items-center gap-3 rounded-2xl border border-[#e5e9f7] bg-gradient-to-r from-white via-[#f8f9ff] to-[#f0f3ff] px-4 py-3 shadow-[0_8px_24px_rgba(47,90,231,0.08)]">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#6655ee] to-[#2f5ae7] text-white shadow-md shadow-blue-200">
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <div>
+                <h1 className="bg-gradient-to-r from-[#24244a] via-[#3f43a8] to-[#2f5ae7] bg-clip-text text-2xl font-black tracking-tight text-transparent sm:text-3xl">
+                  AI Mock Interview
+                </h1>
+                <p className="mt-0.5 text-xs font-medium text-[#71809c] sm:text-sm">
+                  Practice smarter. Interview with confidence.
+                </p>
+              </div>
+            </div>
             </div>
             {(phase === "active" || phase === "turn_feedback") && (
               <div className="flex items-center gap-3">
@@ -318,47 +459,53 @@ export default function MockInterviewsPage() {
               <div className="bg-gradient-to-r from-[#edf4ff] via-[#f3f6ff] to-[#e7f0ff] px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
                 <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
                   <div className="max-w-2xl">
-                    <span className="inline-flex items-center gap-2 rounded-full bg-[#171b2c] px-4 py-2 text-sm font-extrabold text-white shadow-sm ring-1 ring-white/15">
-                      <Sparkles className="h-4 w-4 text-primary" />
+                    <span className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#16165f] to-[#181078] px-4 py-2 text-xs font-extrabold tracking-wide text-white shadow-[0_5px_14px_rgba(35,32,144,0.24)]">
+                      <Sparkles className="h-4 w-4 text-[#d9d4ff]" />
                       AI-Powered
                     </span>
 
-                    <h2 className="mt-6 text-[clamp(2.5rem,6vw,5rem)] font-black tracking-[-0.06em] text-ink-primary">
-                      <span className="block text-[#2f5ae7]">Role-Based</span>
-                      <span className="block text-[#2d4ee0]">Mock Interview</span>
+                    <h2 className="mt-4 text-[clamp(2.5rem,6vw,5rem)] font-black leading-[0.98] tracking-[-0.055em] text-ink-primary">
+                      <span className="block pb-1 text-[#292a32]">Role-Based</span>
+                      <span className="block pb-1 text-[#0879e8] sm:whitespace-nowrap">Mock Interview</span>
                     </h2>
 
-                    <p className="mt-5 max-w-xl text-base font-medium text-[#5e6e8f] sm:text-lg">
+                    <p className="mt-5 max-w-xl text-base leading-7 text-[#5e6e8f] sm:text-lg">
                       Master your concepts with full-length AI-powered mock interviews for 360° preparation!
                     </p>
                   </div>
 
                   <div className="flex items-center justify-center lg:justify-end">
-                    <div className="relative flex aspect-[2/1] w-full max-w-[360px] items-center justify-center">
-                      <div className="absolute left-8 top-6 h-24 w-24 rounded-[28px] bg-gradient-to-br from-[#111827] via-[#1f2937] to-[#3b82f6] shadow-[0_25px_35px_rgba(37,99,235,0.2)]" />
-                      <div className="absolute left-12 top-12 h-18 w-18 rounded-[20px] bg-white/95 p-2 shadow-lg">
-                        <div className="flex h-full items-center justify-center rounded-[14px] bg-[#f4f7ff] text-3xl font-black text-[#1d4ed8]">
-                          a
-                        </div>
-                      </div>
-
-                      <div className="absolute left-[118px] top-8 h-18 w-18 rounded-[20px] bg-white/95 p-2 shadow-lg">
-                        <div className="flex h-full items-center justify-center rounded-[14px] bg-[#f6f8ff] text-3xl font-black text-[#111827]">
-                          N
-                        </div>
-                      </div>
-
-                      <div className="absolute left-[190px] top-8 h-18 w-18 rounded-[20px] bg-white/95 p-2 shadow-lg">
-                        <div className="flex h-full items-center justify-center rounded-[14px] bg-[#f6f8ff] text-3xl font-black text-[#e11d48]">
-                          G
-                        </div>
-                      </div>
-
-                      <div className="relative aspect-[2.58/1] w-[86%] max-w-[310px] rounded-[28px] border border-[#dfe8ff] bg-white/80 p-4 shadow-[0_30px_35px_rgba(148,163,184,0.25)] backdrop-blur-sm">
-                        <div className="absolute left-4 right-4 top-4 h-2 rounded-full bg-[#e5e7eb]" />
-                        <div className="absolute inset-x-3 bottom-3 top-9 rounded-[22px] bg-[#f5f8ff]" />
-                        <div className="absolute left-[38%] top-7 h-3 w-3 rounded-full bg-primary/80" />
-                        <div className="absolute right-10 top-5 h-7 w-7 rounded-full border border-[#dfe8ff] bg-white" />
+                    <div className="relative h-[205px] w-full max-w-[360px]" role="img" aria-label={`Interview practice for ${featuredCompanies.join(", ")}`}>
+                      <div className="absolute inset-x-8 bottom-4 h-24 rounded-full bg-[#6688de]/20 blur-2xl" />
+                      <svg aria-hidden="true" viewBox="0 0 360 205" className="absolute inset-0 h-full w-full">
+                        <defs>
+                          <linearGradient id="laptop-screen" x1="0" x2="1" y1="0" y2="1">
+                            <stop offset="0" stopColor="#f8fbff" />
+                            <stop offset="1" stopColor="#bbd4f4" />
+                          </linearGradient>
+                          <linearGradient id="laptop-base" x1="0" x2="0.9" y1="0" y2="1">
+                            <stop offset="0" stopColor="#f8fafc" />
+                            <stop offset="0.5" stopColor="#9da9b8" />
+                            <stop offset="1" stopColor="#e9eef4" />
+                          </linearGradient>
+                        </defs>
+                        <path d="M92 37 Q93 32 99 32 H266 Q272 32 271 38 L261 139 H80 Z" fill="#222831" />
+                        <path d="M99 39 H264 L254 130 H88 Z" fill="url(#laptop-screen)" />
+                        <path d="M80 137 H261 L293 158 Q296 162 288 164 H62 Q56 162 62 158 Z" fill="url(#laptop-base)" stroke="#8895a4" strokeWidth="1.5" />
+                        <path d="M127 139 H223 L232 153 H117 Z" fill="#aeb8c5" opacity=".8" />
+                        <path d="M60 164 Q173 173 289 164" fill="none" stroke="#718094" strokeWidth="2" opacity=".65" />
+                      </svg>
+                      <div className="absolute left-[3%] top-[35%] flex w-[94%] justify-center gap-2 sm:gap-3">
+                        {featuredCompanies.slice(0, 4).map((company, index) => (
+                          <span
+                            key={company}
+                            className={`flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-xl border border-white/80 bg-white p-3 shadow-[0_10px_22px_rgba(45,55,90,0.2)] sm:h-[66px] sm:w-[66px] ${
+                              index % 2 === 0 ? "-rotate-3" : "rotate-3"
+                            }`}
+                          >
+                            <CompanyLogo company={company} size={38} />
+                          </span>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -367,8 +514,8 @@ export default function MockInterviewsPage() {
 
               <div className="border-t border-[#edf1f8] bg-white px-5 py-5 sm:px-8">
                 <div className="flex items-center justify-end">
-                  <button type="button" className="inline-flex items-center gap-2 text-sm font-semibold text-[#2f5ae7] transition-colors hover:text-primary">
-                    Company based interview <ChevronRight className="h-4 w-4" />
+                  <button type="button" onClick={() => setCompanyMode((value) => !value)} className="inline-flex items-center gap-2 text-sm font-semibold text-[#2f5ae7] transition-colors hover:text-primary">
+                    {companyMode ? "Role-based interview" : "Company-based interview"} <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
 
@@ -384,8 +531,8 @@ export default function MockInterviewsPage() {
 
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="flex items-center gap-3 rounded-full border border-[#dfe7fb] bg-[#f3f5ff] px-3 py-2 shadow-sm">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111827] text-xs font-black text-white">
-                        un
+                      <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-white">
+                        <img src="/favicon-32x32.png" alt="IntervAi" width={36} height={36} className="h-full w-full object-contain" />
                       </div>
                       <div className="text-sm font-bold text-[#1f2937]">AI Credits Available</div>
                       <div className="flex h-6 w-6 items-center justify-center rounded-full border border-[#dfe7fb] bg-white text-xs font-bold text-[#2f5ae7]">
@@ -403,38 +550,30 @@ export default function MockInterviewsPage() {
                   <label className="flex w-full items-center gap-3 rounded-full border border-[#dfe7fb] bg-[#f9fafe] px-4 py-4 shadow-inner lg:max-w-[54%]">
                     <Search className="h-5 w-5 text-[#667085]" />
                     <input
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
+                      value={roleSearch}
+                      onChange={(e) => setRoleSearch(e.target.value)}
                       placeholder="Search for roles..."
                       className="w-full bg-transparent text-base text-ink-primary outline-none placeholder:text-[#9aa7bd]"
                     />
                   </label>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    <button type="button" className="inline-flex items-center gap-2 rounded-full border border-[#dfe7fb] bg-white px-4 py-2.5 text-sm font-semibold text-[#374151] shadow-sm">
-                      Category Tech <ChevronDown className="h-4 w-4" />
-                    </button>
-                    <button type="button" className="inline-flex items-center gap-2 rounded-full border border-[#dfe7fb] bg-white px-4 py-2.5 text-sm font-semibold text-[#374151] shadow-sm">
-                      Role All <ChevronDown className="h-4 w-4" />
+                    <select value={category} onChange={(event) => setCategory(event.target.value)} className="rounded-full border border-[#dfe7fb] bg-white px-4 py-2.5 text-sm font-semibold text-[#374151] shadow-sm outline-none">
+                      {["All", "Technology", "Data", "Business", "Marketing", "Design", "Finance", "Sales"].map((item) => <option key={item}>{item}</option>)}
+                    </select>
+                    <button type="button" onClick={() => setRoleSearch("")} className="inline-flex items-center gap-2 rounded-full border border-[#dfe7fb] bg-white px-4 py-2.5 text-sm font-semibold text-[#374151] shadow-sm">
+                      Clear <RotateCcw className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
 
                 <div className="mt-8 grid gap-5 xl:grid-cols-2">
-                  {[
-                    {
-                      title: "AI Engineer",
-                      description: "Builds and deploys machine learning models and AI-powered systems.",
-                      companies: ["Microsoft", "Perplexity AI", "Optum"],
-                      tag: "Artificial Intelligence (AI), +14",
-                    },
-                    {
-                      title: "Android App Developer",
-                      description: "Builds Android applications and mobile experiences.",
-                      companies: ["Uber", "Swiggy", "Meesho"],
-                      tag: "Debugging, Git Version Control, Firebase, Swift, +11",
-                    },
-                  ].map((option) => (
+                  {ROLE_CATALOG.filter((option) =>
+                    (category === "All" || option.category === category) &&
+                    (option.title.toLowerCase().includes(roleSearch.toLowerCase()) ||
+                      option.description.toLowerCase().includes(roleSearch.toLowerCase()) ||
+                      option.skills.toLowerCase().includes(roleSearch.toLowerCase()))
+                  ).map((option) => (
                     <div key={option.title} className="rounded-[26px] border border-[#e6ebf5] bg-[#f6f8ff] p-5 shadow-[0_12px_28px_rgba(148,163,184,0.12)]">
                       <div className="flex items-start justify-between gap-4">
                         <div>
@@ -445,14 +584,9 @@ export default function MockInterviewsPage() {
 
                       <div className="mt-6 rounded-[18px] border border-[#e7ebf7] bg-white p-4">
                         <div className="flex flex-wrap gap-3">
-                          {option.companies.map((company) => (
-                            <span
-                              key={company}
-                              className="inline-flex items-center gap-2 rounded-full border border-[#e6ebf5] bg-[#f8fafc] px-3 py-2 text-sm font-bold text-[#374151]"
-                            >
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#111827] text-[10px] font-black text-white">
-                                {company.charAt(0)}
-                              </span>
+                          {(companyMode ? option.companies : option.companies.slice(0, 3)).map((company) => (
+                            <span key={company} className="inline-flex items-center gap-2 rounded-full border border-[#e6ebf5] bg-[#f8fafc] px-3 py-2 text-sm font-bold text-[#374151]">
+                              <CompanyLogo company={company} />
                               {company}
                             </span>
                           ))}
@@ -460,12 +594,12 @@ export default function MockInterviewsPage() {
                       </div>
 
                       <div className="mt-6 flex items-center justify-between gap-3">
-                        <span className="text-base font-medium text-[#374151]">{option.tag}</span>
+                        <span className="text-sm font-medium text-[#374151]">{option.skills}</span>
                         <button
                           type="button"
                           onClick={() => {
                             setRole(option.title);
-                            void handleStartInterview();
+                            router.push(`/mock-interviews/devices?role=${encodeURIComponent(option.title)}`);
                           }}
                           disabled={loading}
                           className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#4c3dde] transition-transform hover:-translate-y-0.5 disabled:opacity-50"
@@ -861,15 +995,27 @@ export default function MockInterviewsPage() {
               {/* Actions */}
               <div className="flex gap-4">
                 <button
-                  onClick={() => {
-                    setPhase("setup");
-                    setSessionId(null);
-                    setReport(null);
-                  }}
+                  onClick={() => setPhase("complete")}
                   className="inline-flex items-center gap-2 rounded-pill bg-primary px-8 py-3.5 text-sm font-extrabold text-white shadow-[0_3px_0_#4b31d1]"
                 >
-                  <RotateCcw className="h-4 w-4" /> Start New Interview Session
+                  Continue <ChevronRight className="h-4 w-4" />
                 </button>
+              </div>
+            </section>
+          )}
+
+          {phase === "complete" && (
+            <section className="flex min-h-[620px] items-center justify-center overflow-hidden rounded-[28px] border border-[#1d2850] bg-[radial-gradient(circle_at_top,#263458_0%,#11182f_60%,#0b1020_100%)] text-center text-white shadow-[0_24px_70px_rgba(15,23,42,0.25)]">
+              <div className="max-w-xl px-6">
+                <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border-4 border-emerald-300/60 bg-emerald-400/20 text-emerald-300">
+                  <CheckCircle2 className="h-14 w-14" />
+                </div>
+                <h2 className="mt-8 text-4xl font-black">Thank you for taking the interview!</h2>
+                <p className="mx-auto mt-4 max-w-lg text-slate-300">Your interview responses have been recorded successfully. Your {role} report is ready.</p>
+                <div className="mt-8 flex flex-wrap justify-center gap-4">
+                  <button type="button" onClick={() => setPhase("report")} className="rounded-full bg-emerald-500 px-7 py-3 font-extrabold text-white">View report</button>
+                  <button type="button" onClick={() => { setPhase("setup"); setSessionId(null); setReport(null); }} className="rounded-full border border-white/20 bg-white/10 px-7 py-3 font-extrabold">Start another interview</button>
+                </div>
               </div>
             </section>
           )}

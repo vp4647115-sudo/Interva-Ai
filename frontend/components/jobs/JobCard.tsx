@@ -13,8 +13,9 @@ function readSaved(): Job[] {
 export default function JobCard({ job, onOpen }: { job: Job; onOpen: (job: Job) => void }) {
   const salary = formatSalary(job);
   const posted = timeAgo(job.postedAt);
-  const initials = (job.company ?? "?").slice(0, 2).toUpperCase();
+  const initials = (job.company ?? "?").split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   const saved = typeof window !== "undefined" && readSaved().some((j) => j.id === job.id);
+  const uniqueSkills = Array.from(new Set(job.skills));
 
   const toggleSave = () => {
     const current = readSaved();
@@ -28,17 +29,21 @@ export default function JobCard({ job, onOpen }: { job: Job; onOpen: (job: Job) 
   return (
     <article className="group rounded-card border border-border bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-modal">
       <div className="flex items-start gap-4">
-        {job.companyLogo ? (
+        {job.companyLogo && (
           <Image src={job.companyLogo} alt="" width={48} height={48} sizes="48px" className="h-12 w-12 shrink-0 rounded-xl border border-border object-contain p-1" loading="lazy" decoding="async" />
-        ) : (
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-sm font-extrabold text-primary">{initials}</span>
         )}
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => onOpen(job)} className="text-left">
             <h3 className="truncate font-extrabold text-ink-primary group-hover:text-primary">{job.title}</h3>
           </button>
-          <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-ink-secondary">
-            <Building className="h-3.5 w-3.5 shrink-0" /> {job.company ?? "Company not listed"}
+          <p className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-secondary">
+            <Building className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{job.company ?? "Company not listed"}</span>
+            {job.companyLogo ? (
+              <img src={job.companyLogo} alt={`${job.company ?? "Company"} logo`} className="h-5 w-5 shrink-0 rounded object-contain" loading="lazy" />
+            ) : (
+              <span aria-label={`${job.company ?? "Company"} logo`} title={job.company ?? "Company"} className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary-soft text-[8px] font-extrabold text-primary">{initials}</span>
+            )}
           </p>
         </div>
         {job.workplaceType && (
@@ -62,9 +67,9 @@ export default function JobCard({ job, onOpen }: { job: Job; onOpen: (job: Job) 
         {posted && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {posted}</span>}
       </div>
 
-      {job.skills.length > 0 && (
+      {uniqueSkills.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {job.skills.slice(0, 5).map((skill) => (
+          {uniqueSkills.slice(0, 5).map((skill) => (
             <span key={skill} className="rounded-pill bg-surface-alt px-2.5 py-1 text-[11px] font-bold text-ink-secondary">{skill}</span>
           ))}
         </div>
@@ -77,8 +82,8 @@ export default function JobCard({ job, onOpen }: { job: Job; onOpen: (job: Job) 
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-4">
         <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">via {job.source}</span>
         <div className="flex gap-2">
-          <button type="button" onClick={() => onOpen(job)} className="rounded-pill border border-border px-4 py-2 text-xs font-extrabold text-ink-secondary transition hover:border-primary hover:text-primary">View Job</button>
-          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="rounded-pill bg-primary px-4 py-2 text-xs font-extrabold text-white transition hover:bg-primary-hover">Apply Now</a>
+          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="rounded-pill border border-border px-4 py-2 text-xs font-extrabold text-ink-secondary transition hover:border-primary hover:text-primary">View Job</a>
+          <button type="button" onClick={() => onOpen(job)} className="rounded-pill bg-primary px-4 py-2 text-xs font-extrabold text-white transition hover:bg-primary-hover">Details</button>
         </div>
       </div>
     </article>

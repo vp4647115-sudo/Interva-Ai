@@ -17,6 +17,9 @@ from .api.crud import router as crud_router
 from .api.files import router as files_router
 from .api.feature_flags import router as feature_flags_router
 from .api.interview_engine import router as interview_engine_router
+from .api.internships import admin_router as admin_internships_router
+from .api.internships import recruiter_router as recruiter_internships_router
+from .api.internships import router as internships_router
 from .api.jobs import router as jobs_router
 from .api.onboarding import router as onboarding_router
 from .api.resume_ai import router as resume_ai_router
@@ -56,6 +59,9 @@ app.include_router(resume_ai_router)
 app.include_router(resume_analysis_router)
 app.include_router(files_router)
 app.include_router(interview_engine_router)
+app.include_router(internships_router)
+app.include_router(recruiter_internships_router)
+app.include_router(admin_internships_router)
 app.include_router(feature_flags_router)
 
 

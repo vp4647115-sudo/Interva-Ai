@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { prepareFirebaseAuth } from "@/lib/firebase/auth";
 import { getAuthenticatedLandingPath } from "@/lib/auth-routing";
+import { friendlyAuthError } from "@/lib/auth-errors";
 
 export default function OAuthCallbackPage() {
   const router = useRouter();
@@ -25,11 +26,7 @@ export default function OAuthCallbackPage() {
       } catch (redirectError) {
         console.error("[firebase/auth] Google redirect sign-in failed.", redirectError);
         if (active) {
-          setError(
-            redirectError instanceof Error
-              ? redirectError.message
-              : "Google sign-in could not be completed. Please try again.",
-          );
+          setError(friendlyAuthError(redirectError));
         }
       }
     }

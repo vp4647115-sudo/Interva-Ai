@@ -86,6 +86,64 @@ body {
   }
 }
 
+@keyframes interview-ambient-drift {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes interview-surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes code-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.interview-ambient {
+  animation: interview-ambient-drift 12s ease-in-out infinite;
+}
+
+.interview-stage {
+  animation: interview-surface-in 500ms ease-out both;
+}
+
+.question-caption {
+  animation: interview-surface-in 350ms ease-out both;
+}
+
+.code-modal-backdrop {
+  animation: interview-surface-in 180ms ease-out both;
+}
+
+.code-modal {
+  animation: code-modal-in 220ms ease-out both;
+}
+
+.feedback-card {
+  animation: interview-surface-in 350ms ease-out both;
+}
+
 .resume-paper {
   min-height: 1100px;
 }

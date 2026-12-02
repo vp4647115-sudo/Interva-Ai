@@ -7,12 +7,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import Link from "next/link";
 import { useState } from "react";
-import { FirebaseError } from "firebase/app";
 
 import { AuthCard } from "@/components/ui/AuthCard";
 import { AuthTrustPanel } from "@/components/auth/AuthTrustPanel";
 import { PillButton } from "@/components/ui/PillButton";
 import { resetPassword } from "@/lib/firebase/auth";
+import { friendlyAuthError } from "@/lib/auth-errors";
 
 const schema = z.object({ email: z.string().email("Enter a valid email") });
 type FormData = z.infer<typeof schema>;
@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
       await resetPassword(d.email);
       setSent(true);
     } catch (err) {
-      setError(err instanceof FirebaseError ? err.message : "Something went wrong.");
+      setError(friendlyAuthError(err));
     } finally {
       setBusy(false);
     }

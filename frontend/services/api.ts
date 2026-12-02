@@ -169,6 +169,68 @@ export interface ResumeEntry {
   status: "uploaded" | "parsing" | "parsed" | "failed";
 }
 
+export interface Internship {
+  id: string;
+  company: {
+    name: string;
+    logo_url: string | null;
+    website: string | null;
+    about: string;
+    location: string | null;
+    verified: boolean;
+  };
+  title: string;
+  description: string;
+  responsibilities: string[];
+  requirements: string[];
+  skills: string[];
+  domain: string;
+  work_mode: "remote" | "onsite" | "hybrid";
+  internship_type: "full_time" | "part_time";
+  experience_level: "beginner" | "intermediate";
+  location: string;
+  duration_months: number;
+  stipend_min: number | string | null;
+  stipend_max: number | string | null;
+  is_paid: boolean;
+  openings: number;
+  deadline: string | null;
+  posted_at: string;
+  eligibility: Record<string, unknown>;
+  screening_questions: { id?: string; prompt: string; required?: boolean }[];
+  perks: string[];
+  selection_process: string[];
+  match_score: number;
+  matched_skills: string[];
+  missing_skills: string[];
+  is_saved: boolean;
+}
+
+export interface InternshipPage {
+  items: Internship[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export type InternshipApplicationStatus =
+  | "applied"
+  | "under_review"
+  | "shortlisted"
+  | "interview_scheduled"
+  | "offered"
+  | "rejected"
+  | "withdrawn";
+
+export interface InternshipApplication {
+  id: string;
+  internship: Internship;
+  status: InternshipApplicationStatus;
+  applied_at: string;
+  updated_at: string;
+  status_history: { status: InternshipApplicationStatus; at: string }[];
+}
+
 export interface InterviewSession {
   id: string;
   role: string;
@@ -196,6 +258,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await resp.json().catch(() => ({}));
     throw new Error(body.detail ?? "Something went wrong. Please try again.");
   }
+  if (resp.status === 204) return undefined as T;
   return resp.json() as Promise<T>;
 }
 
@@ -336,6 +399,21 @@ export const apiClient = {
       body: JSON.stringify(patch),
     }),
   deleteResume: (id: string) => request<void>(`/resumes/${id}`, { method: "DELETE" }),
+  uploadResumeFile: async (file: File) => {
+    const token = await getIdToken();
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch(`${API_BASE}/api/files/resume`, {
+      method: "POST",
+      headers: token ? { Authorization: "Bearer " + token } : {},
+      body: form,
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.detail ?? "Unable to upload the resume.");
+    }
+    return response.json() as Promise<{ storageKey: string; downloadUrl: string }>;
+  },
 
   // Interview session records (Phase 3 data layer)
   listSessions: () => request<InterviewSession[]>("/interviews"),
@@ -354,4 +432,28 @@ export const apiClient = {
       body: JSON.stringify(patch),
     }),
   deleteSession: (id: string) => request<void>(`/interviews/${id}`, { method: "DELETE" }),
+
+  // Student internships
+  listInternships: (filters: URLSearchParams) =>
+    request<InternshipPage>(`/internships?${filters.toString()}`),
+  getInternship: (id: string) => request<Internship>(`/internships/${encodeURIComponent(id)}`),
+  getSavedInternships: () => request<Internship[]>("/internships/saved/list"),
+  saveInternship: (id: string) =>
+    request<void>(`/internships/${encodeURIComponent(id)}/saved`, { method: "POST" }),
+  unsaveInternship: (id: string) =>
+    request<void>(`/internships/${encodeURIComponent(id)}/saved`, { method: "DELETE" }),
+  applyToInternship: (
+    id: string,
+    payload: { resume_id: string | null; cover_note: string | null; answers: Record<string, string> },
+  ) =>
+    request<InternshipApplication>(`/internships/${encodeURIComponent(id)}/applications`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getMyInternshipApplications: () =>
+    request<InternshipApplication[]>("/internships/applications/mine"),
+  withdrawInternshipApplication: (id: string) =>
+    request<InternshipApplication>(`/internships/applications/${encodeURIComponent(id)}/withdraw`, {
+      method: "PATCH",
+    }),
 };
