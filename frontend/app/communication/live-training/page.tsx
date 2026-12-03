@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Award,
   AudioLines,
-  BookOpenCheck,
   BrainCircuit,
   Camera,
   CameraOff,

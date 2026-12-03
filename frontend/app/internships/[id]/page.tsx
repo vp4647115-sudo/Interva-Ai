@@ -9,17 +9,14 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
-  ChevronRight,
   Clock3,
   ExternalLink,
   MapPin,
   Share2,
   Sparkles,
-  Wallet,
   X,
 } from "lucide-react";
 import Sidebar from "@/components/dashboard/Sidebar";
-import InternshipCard from "@/components/internships/InternshipCard";
 import InternshipHeader from "@/components/internships/InternshipHeader";
 import { apiClient, type EducationEntry, type Internship, type ProfileOut, type ResumeEntry } from "@/services/api";
 import { generateCoverLetter } from "@/services/aiTools";

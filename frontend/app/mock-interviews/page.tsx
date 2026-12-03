@@ -6,7 +6,6 @@ import {
   Award,
   BarChart3,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   Clock,
   HelpCircle,

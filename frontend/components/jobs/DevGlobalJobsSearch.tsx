@@ -29,7 +29,7 @@ export default function DevGlobalJobsSearch({ initialTab = "jobs" }: { initialTa
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    append ? setLoadingMore(true) : setLoading(true);
+    if (append) setLoadingMore(true); else setLoading(true);
     setError(null);
     try {
       const result = await getDevGlobalJobs({ tab, query: query.trim(), country, category, offset }, controller.signal);
